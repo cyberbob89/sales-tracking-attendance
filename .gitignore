@@ -1,0 +1,77 @@
+# Dependencies
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment and Secret Files
+.env
+.env*.local
+.env.local
+**/.env
+**/.env*.local
+!**/.env.example
+
+# Build Outputs
+dist/
+**/dist/
+build/
+**/build/
+web-build/
+**/web-build/
+bin/
+**/bin/
+out/
+**/out/
+
+# Go Artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.out
+
+# Expo / React Native
+.expo/
+**/.expo/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# Mobile Native Android / iOS Build Folders
+android/.gradle/
+**/android/.gradle/
+android/app/build/
+**/android/app/build/
+android/build/
+**/android/build/
+ios/Pods/
+**/ios/Pods/
+ios/build/
+**/ios/build/
+
+# Mobile Signing & Keystores
+*.jks
+*.p8
+*.p12
+*.key
+*.keystore
+*.mobileprovision
+
+# OS & Temp Files
+.DS_Store
+**/.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.tmp/
+*.log
+
+# IDE & Editor
+.idea/
+.vscode/

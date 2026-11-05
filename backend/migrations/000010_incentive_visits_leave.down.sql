@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS leave_requests CASCADE;
+DROP TABLE IF EXISTS store_visit_plans CASCADE;
+DROP TABLE IF EXISTS incentive_schemes CASCADE;
+

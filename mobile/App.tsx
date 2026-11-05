@@ -1,0 +1,561 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  SafeAreaView,
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
+  Alert,
+  Platform,
+  StatusBar as RNStatusBar,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { UserProfile } from './src/types';
+import { LoginScreen } from './src/screens/LoginScreen';
+import { DashboardScreen } from './src/screens/DashboardScreen';
+import { AttendanceScreen } from './src/screens/AttendanceScreen';
+import { LeaveScreen } from './src/screens/LeaveScreen';
+import { SalesConsolidationScreen } from './src/screens/SalesConsolidationScreen';
+import { UserManagementScreen } from './src/screens/UserManagementScreen';
+import { StoreManagementScreen } from './src/screens/StoreManagementScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { NotificationModal } from './src/components/NotificationModal';
+import { fetchRolePermissions, canAccessMenu, RolePermissionsMap } from './src/services/rbac';
+import { fetchUserNotifications } from './src/services/approval';
+
+type TabType = 'dashboard' | 'sales' | 'attendance' | 'leaves' | 'users' | 'stores' | 'settings';
+
+class ErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, info: any) {
+    console.error('App Crash Caught by ErrorBoundary:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#020617', padding: 24, justifyContent: 'center' }}>
+          <View style={{ backgroundColor: '#0f172a', padding: 20, borderRadius: 20, borderWidth: 1, borderColor: '#f43f5e' }}>
+            <Ionicons name="alert-circle" size={40} color="#f43f5e" style={{ alignSelf: 'center', marginBottom: 10 }} />
+            <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#fff', textAlign: 'center', marginBottom: 8 }}>
+              Terjadi Kesalahan di Aplikasi Mobile
+            </Text>
+            <Text style={{ fontSize: 12, color: '#fca5a5', textAlign: 'center', marginBottom: 16 }}>
+              {this.state.error?.message || 'Silakan muat ulang aplikasi.'}
+            </Text>
+            <TouchableOpacity
+              style={{ backgroundColor: '#059669', padding: 12, borderRadius: 12, alignItems: 'center' }}
+              onPress={() => this.setState({ hasError: false, error: null })}
+            >
+              <Text style={{ color: '#fff', fontWeight: 'bold' }}>Muat Ulang Aplikasi</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function MainApp() {
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [activeTab, setActiveTab] = useState<TabType>('dashboard');
+  const [initializing, setInitializing] = useState(true);
+  const [userPermissions, setUserPermissions] = useState<RolePermissionsMap>({});
+  const [showNotifModal, setShowNotifModal] = useState(false);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+
+  const loadNotificationsCount = useCallback(async (userId: string) => {
+    try {
+      const list = await fetchUserNotifications(userId);
+      const unread = list.filter((n) => !n.is_read).length;
+      setUnreadNotifCount(unread);
+    } catch (err) {
+      console.warn('Failed loading notification count:', err);
+    }
+  }, []);
+
+  const loadPermissions = useCallback(async (role: string) => {
+    try {
+      const perms = await fetchRolePermissions(role);
+      setUserPermissions(perms);
+    } catch (err) {
+      console.warn('Failed loading role permissions:', err);
+    }
+  }, []);
+
+  // Restore saved session on launch
+  useEffect(() => {
+    const restoreSession = async () => {
+      try {
+        const saved = await AsyncStorage.getItem('user_session');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          setUser(parsed);
+          if (parsed.role) {
+            loadPermissions(parsed.role);
+          }
+          if (parsed.id) {
+            loadNotificationsCount(parsed.id);
+          }
+        }
+      } catch (err) {
+        console.warn('Failed restoring session:', err);
+      } finally {
+        setInitializing(false);
+      }
+    };
+    restoreSession();
+  }, [loadPermissions, loadNotificationsCount]);
+
+  // Periodic notification count poll
+  useEffect(() => {
+    if (user?.id) {
+      const interval = setInterval(() => {
+        loadNotificationsCount(user.id);
+      }, 15000);
+      return () => clearInterval(interval);
+    }
+  }, [user?.id, loadNotificationsCount]);
+
+  const handleLoginSuccess = (u: UserProfile) => {
+    setUser(u);
+    if (u.role) {
+      loadPermissions(u.role);
+    }
+    if (u.id) {
+      loadNotificationsCount(u.id);
+    }
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Konfirmasi Keluar',
+      `Apakah Anda yakin ingin keluar dari akun ${user?.full_name || ''}?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Keluar',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await AsyncStorage.removeItem('user_session');
+              setUser(null);
+              setUserPermissions({});
+              setActiveTab('dashboard');
+            } catch (err) {
+              console.warn('Logout error:', err);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  if (initializing) {
+    return (
+      <View style={styles.loadingContainer}>
+        <StatusBar style="light" />
+        <ActivityIndicator size="large" color="#10b981" />
+        <Text style={styles.loadingText}>Memuat Sales Tracking...</Text>
+      </View>
+    );
+  }
+
+  // If not logged in, show Login Screen
+  if (!user) {
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar style="light" />
+        <LoginScreen onLoginSuccess={handleLoginSuccess} />
+      </SafeAreaView>
+    );
+  }
+
+  // Dynamic Screen Routing based on activeTab & RBAC permissions
+  const renderScreen = () => {
+    switch (activeTab) {
+      case 'dashboard':
+        return (
+          <DashboardScreen
+            user={user}
+            onNavigate={(t) => setActiveTab(t as TabType)}
+            permissions={userPermissions}
+            onRefreshPermissions={() => loadPermissions(user.role)}
+            unreadNotifCount={unreadNotifCount}
+            onOpenNotifications={() => setShowNotifModal(true)}
+          />
+        );
+      case 'sales':
+        return <SalesConsolidationScreen user={user} onNavigateHome={() => setActiveTab('dashboard')} />;
+      case 'attendance':
+        return <AttendanceScreen user={user} />;
+      case 'leaves':
+        return <LeaveScreen user={user} />;
+      case 'users':
+        return (
+          <UserManagementScreen
+            currentUser={user}
+            onNavigateHome={() => setActiveTab('dashboard')}
+            permission={userPermissions['users']}
+          />
+        );
+      case 'stores':
+        return (
+          <StoreManagementScreen
+            user={user}
+            onNavigateHome={() => setActiveTab('dashboard')}
+            permission={userPermissions['stores']}
+          />
+        );
+      case 'settings':
+        return (
+          <SettingsScreen
+            user={user}
+            onLogout={handleLogout}
+            onNavigateHome={() => setActiveTab('dashboard')}
+            permission={userPermissions['settings']}
+          />
+        );
+      default:
+        return (
+          <DashboardScreen
+            user={user}
+            onNavigate={(t) => setActiveTab(t as TabType)}
+            permissions={userPermissions}
+            onRefreshPermissions={() => loadPermissions(user.role)}
+            unreadNotifCount={unreadNotifCount}
+            onOpenNotifications={() => setShowNotifModal(true)}
+          />
+        );
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar style="light" />
+
+      {/* Global Mobile Top Header */}
+      <View style={styles.topHeader}>
+        <View style={styles.headerLeft}>
+          <View style={styles.headerLogo}>
+            <Ionicons name="shield-checkmark" size={16} color="#10b981" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle} numberOfLines={1}>SALES TRACKING</Text>
+            <Text style={styles.headerUser} numberOfLines={1}>
+              {user.full_name} •{' '}
+              <Text style={{ color: '#10b981', fontWeight: 'bold' }}>{user.role.toUpperCase()}</Text>
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.headerRight}>
+          {/* In-App Notification Bell Button */}
+          <TouchableOpacity
+            style={[
+              styles.notifBtn,
+              unreadNotifCount > 0 && styles.notifBtnActive,
+            ]}
+            onPress={() => setShowNotifModal(true)}
+            activeOpacity={0.7}
+            accessibilityLabel="Notifikasi"
+          >
+            <Ionicons
+              name={unreadNotifCount > 0 ? 'notifications' : 'notifications-outline'}
+              size={20}
+              color={unreadNotifCount > 0 ? '#10b981' : '#f1f5f9'}
+            />
+            {unreadNotifCount > 0 && (
+              <View style={styles.notifBadge}>
+                <Text style={styles.notifBadgeText}>
+                  {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.logoutBtn}
+            onPress={handleLogout}
+            activeOpacity={0.7}
+            accessibilityLabel="Keluar"
+          >
+            <Ionicons name="log-out-outline" size={18} color="#94a3b8" />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Screen Viewport */}
+      <View style={styles.screenContainer}>{renderScreen()}</View>
+
+      {/* In-App Notification Modal */}
+      {showNotifModal && user && (
+        <NotificationModal
+          visible={showNotifModal}
+          user={user}
+          onClose={() => setShowNotifModal(false)}
+          onNotificationsUpdated={() => loadNotificationsCount(user.id)}
+          onSelectNotification={(item) => {
+            if (item.type?.startsWith('leave_')) {
+              setActiveTab('leaves');
+            }
+          }}
+        />
+      )}
+
+      {/* Dynamic Bottom Navigation Bar conforming to RBAC permissions */}
+      <View style={styles.bottomNav}>
+        <TouchableOpacity
+          style={styles.navItem}
+          onPress={() => setActiveTab('dashboard')}
+        >
+          <Ionicons
+            name={activeTab === 'dashboard' ? 'grid' : 'grid-outline'}
+            size={20}
+            color={activeTab === 'dashboard' ? '#10b981' : '#64748b'}
+          />
+          <Text style={[styles.navText, activeTab === 'dashboard' && styles.navTextActive]}>
+            Beranda
+          </Text>
+        </TouchableOpacity>
+
+        {canAccessMenu(userPermissions, 'reports') && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('sales')}
+          >
+            <Ionicons
+              name={activeTab === 'sales' ? 'trending-up' : 'trending-up-outline'}
+              size={20}
+              color={activeTab === 'sales' ? '#10b981' : '#64748b'}
+            />
+            <Text style={[styles.navText, activeTab === 'sales' && styles.navTextActive]}>
+              Penjualan
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {canAccessMenu(userPermissions, 'attendance') && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('attendance')}
+          >
+            <Ionicons
+              name={activeTab === 'attendance' ? 'finger-print' : 'finger-print-outline'}
+              size={20}
+              color={activeTab === 'attendance' ? '#10b981' : '#64748b'}
+            />
+            <Text style={[styles.navText, activeTab === 'attendance' && styles.navTextActive]}>
+              Absensi
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {canAccessMenu(userPermissions, 'leave') && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('leaves')}
+          >
+            <View style={{ position: 'relative' }}>
+              <Ionicons
+                name={activeTab === 'leaves' ? 'calendar' : 'calendar-outline'}
+                size={20}
+                color={activeTab === 'leaves' ? '#10b981' : '#64748b'}
+              />
+              {unreadNotifCount > 0 && (
+                <View style={styles.bottomNavDot} />
+              )}
+            </View>
+            <Text style={[styles.navText, activeTab === 'leaves' && styles.navTextActive]}>
+              Cuti
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Dynamic RBAC: Manajemen User (Muncul jika can_view users = true) */}
+        {canAccessMenu(userPermissions, 'users') && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('users')}
+          >
+            <Ionicons
+              name={activeTab === 'users' ? 'people' : 'people-outline'}
+              size={20}
+              color={activeTab === 'users' ? '#10b981' : '#64748b'}
+            />
+            <Text style={[styles.navText, activeTab === 'users' && styles.navTextActive]}>
+              User
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Dynamic RBAC: Master Toko */}
+        {canAccessMenu(userPermissions, 'stores') && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('stores')}
+          >
+            <Ionicons
+              name={activeTab === 'stores' ? 'storefront' : 'storefront-outline'}
+              size={20}
+              color={activeTab === 'stores' ? '#10b981' : '#64748b'}
+            />
+            <Text style={[styles.navText, activeTab === 'stores' && styles.navTextActive]}>
+              Toko
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Dynamic RBAC: Pengaturan Sistem */}
+        {canAccessMenu(userPermissions, 'settings') && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('settings')}
+          >
+            <Ionicons
+              name={activeTab === 'settings' ? 'settings' : 'settings-outline'}
+              size={20}
+              color={activeTab === 'settings' ? '#10b981' : '#64748b'}
+            />
+            <Text style={[styles.navText, activeTab === 'settings' && styles.navTextActive]}>
+              Setting
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <MainApp />
+    </ErrorBoundary>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: '#020617' },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: '#020617',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: { color: '#94a3b8', fontSize: 13, marginTop: 12 },
+  topHeader: {
+    paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight || 28) + 8 : 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1e293b',
+  },
+  headerLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginRight: 8,
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
+  headerLogo: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTitle: { fontSize: 12, fontWeight: '800', color: '#fff', letterSpacing: 0.5 },
+  headerUser: { fontSize: 10, color: '#94a3b8', marginTop: 1 },
+  logoutBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: '#334155',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: '#1e293b',
+    borderWidth: 1,
+    borderColor: '#334155',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  notifBtnActive: {
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderColor: 'rgba(16, 185, 129, 0.4)',
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: '#ef4444',
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#0f172a',
+  },
+  notifBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
+  bottomNavDot: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#ef4444',
+    borderWidth: 1,
+    borderColor: '#0f172a',
+  },
+  screenContainer: { flex: 1 },
+  bottomNav: {
+    flexDirection: 'row',
+    backgroundColor: '#0f172a',
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+  },
+  navItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  navText: { fontSize: 9, color: '#64748b', marginTop: 3, fontWeight: '500' },
+  navTextActive: { color: '#10b981', fontWeight: '700' },
+});

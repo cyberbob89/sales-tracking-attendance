@@ -1,0 +1,55 @@
+package config
+
+import (
+	"os"
+	"strings"
+
+	"github.com/joho/godotenv"
+)
+
+type Config struct {
+	AppEnv              string
+	AppPort             string
+	AppName             string
+	DatabaseURL         string
+	RedisURL            string
+	SupabaseURL         string
+	SupabaseAnonKey     string
+	SupabaseServiceKey  string
+	SupabaseJWTSecret   string
+	CORSAllowedOrigins  []string
+}
+
+func LoadConfig() (*Config, error) {
+	// Load .env if it exists, otherwise fall back to environment variables
+	_ = godotenv.Load("../.env")
+	_ = godotenv.Load(".env")
+
+	corsEnv := getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173")
+	corsOrigins := strings.Split(corsEnv, ",")
+	for i := range corsOrigins {
+		corsOrigins[i] = strings.TrimSpace(corsOrigins[i])
+	}
+
+	cfg := &Config{
+		AppEnv:             getEnv("APP_ENV", "development"),
+		AppPort:            getEnv("APP_PORT", "8080"),
+		AppName:            getEnv("APP_NAME", "Sales Tracking & Attendance API"),
+		DatabaseURL:        getEnv("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/salestracking?sslmode=disable"),
+		RedisURL:           getEnv("REDIS_URL", "redis://localhost:6379"),
+		SupabaseURL:        getEnv("SUPABASE_URL", ""),
+		SupabaseAnonKey:    getEnv("SUPABASE_ANON_KEY", ""),
+		SupabaseServiceKey: getEnv("SUPABASE_SERVICE_ROLE_KEY", ""),
+		SupabaseJWTSecret:  getEnv("SUPABASE_JWT_SECRET", "super-secret-jwt-token-key-for-local-development-only"),
+		CORSAllowedOrigins: corsOrigins,
+	}
+
+	return cfg, nil
+}
+
+func getEnv(key, defaultVal string) string {
+	if val, exists := os.LookupEnv(key); exists && strings.TrimSpace(val) != "" {
+		return val
+	}
+	return defaultVal
+}

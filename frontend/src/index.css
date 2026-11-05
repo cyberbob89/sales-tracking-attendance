@@ -1,0 +1,448 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --theme-bg: #0f172a;
+  --theme-surface: #1e293b;
+  --theme-text: #f8fafc;
+  --theme-text-muted: #94a3b8;
+  --theme-border: rgba(255, 255, 255, 0.08);
+  --theme-primary: #10b981;
+  --theme-secondary: #0d9488;
+  --theme-accent: #38bdf8;
+  --theme-neutral: #191d24;
+}
+
+body {
+  background-color: var(--theme-bg, #0f172a);
+  color: var(--theme-text, #f8fafc);
+  transition: background-color 0.3s ease, color 0.3s ease;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--theme-border, rgba(255, 255, 255, 0.08));
+  }
+}
+
+/* Glassmorphism card styles dynamically adapting to active theme */
+.glass-panel {
+  background: var(--theme-surface, rgba(15, 23, 42, 0.75));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.08));
+  color: var(--theme-text, #f8fafc);
+}
+
+.glass-card {
+  background: var(--theme-surface, rgba(30, 41, 59, 0.5));
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--theme-border, rgba(255, 255, 255, 0.06));
+  color: var(--theme-text, #f8fafc);
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--theme-bg, #090d16);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--theme-border, #1e293b);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-text-muted, #334155);
+}
+
+/* ==========================================================================
+   LIGHT THEME CONTRAST & LEGIBILITY ENHANCEMENTS (html.light)
+   Ensures crystal-clear, dark, high-contrast typography and elegant surfaces
+   whenever any light theme (Light, Nord, Cupcake, Bumblebee, etc.) is active.
+   ========================================================================== */
+
+html.light {
+  color-scheme: light;
+}
+
+/* 1. Global Typography Contrast in Light Themes */
+html.light .text-white:not(.keep-white),
+html.light .text-slate-100:not(.keep-white),
+html.light .text-slate-200:not(.keep-white) {
+  color: #0f172a !important; /* Rich charcoal for maximum readability */
+}
+
+html.light .text-slate-300:not(.keep-white) {
+  color: #334155 !important; /* Slate 700 - clear, readable body copy */
+}
+
+html.light .text-slate-400:not(.keep-white) {
+  color: #475569 !important; /* Slate 600 - crisp, accessible subtitles & labels */
+}
+
+html.light .text-slate-500:not(.keep-white) {
+  color: #64748b !important; /* Slate 500 - readable captions */
+}
+
+/* Maintain crisp white text inside solid colored buttons & badge pills */
+html.light .bg-teal-600,
+html.light .bg-emerald-600,
+html.light .bg-rose-600,
+html.light .bg-blue-600,
+html.light .bg-indigo-600,
+html.light .bg-brand-600,
+html.light .keep-white,
+html.light [class*="bg-gradient-to-"] button,
+html.light button.bg-emerald-600,
+html.light button.bg-teal-600 {
+  color: #ffffff !important;
+}
+
+html.light .bg-teal-600 *,
+html.light .bg-emerald-600 *,
+html.light .bg-rose-600 *,
+html.light .bg-blue-600 *,
+html.light .bg-indigo-600 *,
+html.light .bg-brand-600 * {
+  color: inherit;
+}
+
+/* 2. KPI Status & Badge Colors in Light Themes */
+html.light .text-rose-400 {
+  color: #e11d48 !important; /* Rose 600 */
+}
+html.light .text-rose-300 {
+  color: #be123c !important; /* Rose 700 */
+}
+
+html.light .text-amber-400 {
+  color: #d97706 !important; /* Amber 600 - bold, dark golden amber */
+}
+html.light .text-amber-300 {
+  color: #b45309 !important; /* Amber 700 */
+}
+
+html.light .text-sky-400 {
+  color: #0284c7 !important; /* Sky 600 */
+}
+html.light .text-sky-300 {
+  color: #0369a1 !important; /* Sky 700 */
+}
+
+html.light .text-teal-400 {
+  color: #0d9488 !important; /* Teal 600 */
+}
+html.light .text-teal-300 {
+  color: #0f766e !important; /* Teal 700 - high contrast */
+}
+
+html.light .text-emerald-400 {
+  color: #059669 !important; /* Emerald 600 */
+}
+html.light .text-emerald-300 {
+  color: #047857 !important; /* Emerald 700 */
+}
+
+html.light .text-blue-400 {
+  color: #2563eb !important; /* Blue 600 */
+}
+html.light .text-blue-300 {
+  color: #1d4ed8 !important; /* Blue 700 */
+}
+
+html.light .text-purple-400 {
+  color: #7c3aed !important; /* Purple 600 */
+}
+html.light .text-purple-300 {
+  color: #6b21a8 !important; /* Purple 800 - high contrast deep purple */
+}
+
+/* KPI Badge Backgrounds & Borders */
+html.light .bg-rose-500\/10,
+html.light .bg-rose-500\/15 {
+  background-color: rgba(225, 29, 72, 0.12) !important;
+  border-color: rgba(225, 29, 72, 0.35) !important;
+}
+
+html.light .bg-amber-500\/10,
+html.light .bg-amber-500\/15 {
+  background-color: rgba(217, 119, 6, 0.14) !important;
+  border-color: rgba(217, 119, 6, 0.35) !important;
+}
+
+html.light .bg-sky-500\/10,
+html.light .bg-sky-500\/15 {
+  background-color: rgba(2, 132, 199, 0.12) !important;
+  border-color: rgba(2, 132, 199, 0.35) !important;
+}
+
+html.light .bg-teal-500\/10,
+html.light .bg-teal-500\/15,
+html.light .bg-teal-500\/20 {
+  background-color: rgba(13, 148, 136, 0.14) !important;
+  border-color: rgba(13, 148, 136, 0.35) !important;
+}
+
+html.light .bg-emerald-500\/10,
+html.light .bg-emerald-500\/15,
+html.light .bg-emerald-500\/20 {
+  background-color: rgba(5, 150, 105, 0.14) !important;
+  border-color: rgba(5, 150, 105, 0.35) !important;
+}
+
+html.light .bg-purple-500\/10,
+html.light .bg-purple-500\/15,
+html.light .bg-purple-500\/20 {
+  background-color: #f3e8ff !important; /* Purple 100 - clean crisp light lavender */
+  border-color: #c084fc !important; /* Purple 400 */
+}
+
+html.light .bg-blue-500\/10,
+html.light .bg-blue-500\/15,
+html.light .bg-blue-500\/20 {
+  background-color: #dbeafe !important; /* Blue 100 */
+  border-color: #60a5fa !important; /* Blue 400 */
+}
+
+/* Reset Password Button in Light Mode */
+html.light .btn-reset-pwd,
+html.light button.btn-reset-pwd {
+  background-color: #fef3c7 !important; /* Amber 100 - bright warm yellow/amber */
+  border-color: #f59e0b !important; /* Amber 500 border */
+  color: #92400e !important; /* Amber 800 - dark rich amber text */
+  box-shadow: 0 1px 2px rgba(245, 158, 11, 0.15) !important;
+}
+
+html.light .btn-reset-pwd:hover,
+html.light button.btn-reset-pwd:hover {
+  background-color: #fde68a !important; /* Amber 200 */
+  border-color: #d97706 !important;
+}
+
+html.light .btn-reset-pwd span,
+html.light .btn-reset-pwd svg {
+  color: #92400e !important; /* Deep dark amber for icon and text */
+}
+
+/* 3. Glass Panels & Cards in Light Mode */
+html.light .glass-panel {
+  background: var(--theme-surface, rgba(255, 255, 255, 0.95)) !important;
+  border-color: var(--theme-border, rgba(0, 0, 0, 0.08)) !important;
+  color: var(--theme-text, #0f172a) !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05) !important;
+}
+
+html.light .glass-card {
+  background: var(--theme-surface, rgba(255, 255, 255, 0.9)) !important;
+  border-color: var(--theme-border, rgba(0, 0, 0, 0.08)) !important;
+  color: var(--theme-text, #0f172a) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* 4. Table Styling in Light Mode */
+html.light table thead,
+html.light table thead.bg-slate-900\/60,
+html.light .bg-slate-900\/60:has(th) {
+  background-color: rgba(0, 0, 0, 0.04) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1) !important;
+  color: #475569 !important;
+}
+
+html.light table thead th {
+  color: #475569 !important;
+}
+
+html.light table thead th span {
+  color: #334155 !important;
+}
+
+html.light table thead th:hover span {
+  color: #0f172a !important;
+}
+
+html.light table thead th span.text-teal-300 {
+  color: #0d9488 !important;
+}
+
+html.light table tbody tr {
+  background-color: transparent !important;
+}
+
+html.light table tbody tr:hover {
+  background-color: rgba(0, 0, 0, 0.03) !important;
+}
+
+html.light table tfoot,
+html.light table tfoot.bg-slate-900\/80 {
+  background-color: rgba(0, 0, 0, 0.04) !important;
+  border-top: 1px solid rgba(0, 0, 0, 0.1) !important;
+  color: #0f172a !important;
+}
+
+html.light table tfoot td {
+  color: #0f172a !important;
+}
+
+html.light .divide-slate-800\/60 > * + * {
+  border-color: rgba(0, 0, 0, 0.07) !important;
+}
+
+/* 5. Inputs, Selects, and Dropdowns in Light Mode */
+html.light input:not([type="checkbox"]):not([type="radio"]),
+html.light select,
+html.light textarea {
+  background-color: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.14) !important;
+  color: #0f172a !important;
+}
+
+html.light select option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* Containers with bg-slate-900 or bg-slate-950 in light mode */
+html.light div.bg-slate-900,
+html.light div.bg-slate-950,
+html.light div.bg-slate-900\/60,
+html.light div.bg-slate-900\/90 {
+  background-color: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+/* Buttons with bg-slate-900 or bg-slate-800 in light mode */
+html.light button.bg-slate-900,
+html.light button.bg-slate-800 {
+  background-color: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.14) !important;
+  color: #1e293b !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+html.light button.bg-slate-900:hover,
+html.light button.bg-slate-800:hover {
+  background-color: rgba(0, 0, 0, 0.04) !important;
+}
+
+html.light button.bg-slate-800 span {
+  color: #1e293b !important;
+}
+
+/* =========================================================================
+   Store Placement Badges (User Management & Tables) - All Themes
+   ========================================================================= */
+
+/* Default (Dark themes) */
+.store-placement-badge {
+  background-color: rgba(13, 148, 136, 0.18) !important;
+  border: 1px solid rgba(45, 212, 191, 0.35) !important;
+  color: #5eead4 !important;
+}
+
+.store-placement-badge .store-icon,
+.store-placement-badge svg {
+  color: #2dd4bf !important;
+}
+
+.store-placement-badge .store-name,
+.store-placement-badge span {
+  color: #5eead4 !important;
+}
+
+.store-unassigned-badge {
+  background-color: rgba(148, 163, 184, 0.08) !important;
+  border: 1px dashed rgba(148, 163, 184, 0.25) !important;
+  color: #94a3b8 !important;
+}
+
+.store-roving-badge {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  border: 1px solid rgba(16, 185, 129, 0.4) !important;
+  color: #6ee7b7 !important;
+}
+
+/* Light Mode Overrides (html.light) - High Contrast & Readability */
+html.light .store-placement-badge,
+html.light span.store-placement-badge {
+  background-color: #f0fdfa !important; /* Teal 50 - clean crisp light teal */
+  border: 1px solid #5eead4 !important; /* Teal 300 border */
+  color: #0f766e !important; /* Teal 700 - dark rich teal for extreme readability */
+  box-shadow: 0 1px 2px rgba(13, 148, 136, 0.08) !important;
+}
+
+html.light .store-placement-badge .store-icon,
+html.light .store-placement-badge svg {
+  color: #0f766e !important;
+}
+
+html.light .store-placement-badge .store-name,
+html.light .store-placement-badge span {
+  color: #0f766e !important;
+}
+
+html.light .store-unassigned-badge,
+html.light span.store-unassigned-badge {
+  background-color: rgba(100, 116, 139, 0.1) !important;
+  border: 1px dashed rgba(100, 116, 139, 0.3) !important;
+  color: #334155 !important; /* Slate 700 - dark, clear, highly legible */
+}
+
+html.light .store-roving-badge,
+html.light span.store-roving-badge {
+  background-color: #ecfdf5 !important; /* Emerald 50 */
+  border: 1px solid #34d399 !important; /* Emerald 400 */
+  color: #065f46 !important; /* Emerald 800 - dark rich green */
+}
+
+/* Store Code & Date Badges across all variants */
+html.light span.bg-slate-800,
+html.light span.bg-slate-900,
+html.light span[class*="bg-slate-800"],
+html.light span[class*="bg-slate-900"] {
+  background-color: rgba(0, 0, 0, 0.06) !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  color: #1e293b !important;
+}
+
+html.light td span.bg-slate-900,
+html.light td span[class*="bg-slate-900"] {
+  background-color: rgba(13, 148, 136, 0.1) !important;
+  border-color: rgba(13, 148, 136, 0.25) !important;
+  color: #0f766e !important;
+}
+
+html.light td span.bg-slate-900 span,
+html.light td span[class*="bg-slate-900"] span {
+  color: #0f766e !important;
+}
+
+/* Progress bar background */
+html.light div.bg-slate-950:has(> div) {
+  background-color: rgba(0, 0, 0, 0.08) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Borders */
+html.light .border-slate-800,
+html.light .border-slate-700,
+html.light .border-slate-800\/80 {
+  border-color: rgba(0, 0, 0, 0.09) !important;
+}
+
+/* Modals */
+html.light .bg-slate-950\/85 {
+  background-color: rgba(15, 23, 42, 0.5) !important;
+  backdrop-filter: blur(8px);
+}
+
