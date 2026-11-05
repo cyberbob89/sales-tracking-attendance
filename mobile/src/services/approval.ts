@@ -93,7 +93,7 @@ export async function createNotification(params: {
   userId: string;
   title: string;
   message: string;
-  type?: 'leave_request' | 'leave_approved' | 'leave_rejected' | 'system';
+  type?: 'leave_request' | 'leave_approved' | 'leave_rejected' | 'reimbursement_request' | 'reimbursement_approved' | 'reimbursement_rejected' | 'general' | 'system';
   referenceId?: string;
 }): Promise<boolean> {
   try {

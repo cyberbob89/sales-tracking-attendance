@@ -18,6 +18,7 @@ import { LoginScreen } from './src/screens/LoginScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { AttendanceScreen } from './src/screens/AttendanceScreen';
 import { LeaveScreen } from './src/screens/LeaveScreen';
+import { BenefitScreen } from './src/screens/BenefitScreen';
 import { SalesConsolidationScreen } from './src/screens/SalesConsolidationScreen';
 import { UserManagementScreen } from './src/screens/UserManagementScreen';
 import { StoreManagementScreen } from './src/screens/StoreManagementScreen';
@@ -26,7 +27,7 @@ import { NotificationModal } from './src/components/NotificationModal';
 import { fetchRolePermissions, canAccessMenu, RolePermissionsMap } from './src/services/rbac';
 import { fetchUserNotifications } from './src/services/approval';
 
-type TabType = 'dashboard' | 'sales' | 'attendance' | 'leaves' | 'users' | 'stores' | 'settings';
+type TabType = 'dashboard' | 'sales' | 'attendance' | 'leaves' | 'benefits' | 'users' | 'stores' | 'settings';
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -206,6 +207,8 @@ function MainApp() {
         return <AttendanceScreen user={user} />;
       case 'leaves':
         return <LeaveScreen user={user} />;
+      case 'benefits':
+        return <BenefitScreen user={user} onNavigateHome={() => setActiveTab('dashboard')} />;
       case 'users':
         return (
           <UserManagementScreen
@@ -313,6 +316,8 @@ function MainApp() {
           onSelectNotification={(item) => {
             if (item.type?.startsWith('leave_')) {
               setActiveTab('leaves');
+            } else if (item.type?.startsWith('reimbursement_')) {
+              setActiveTab('benefits');
             }
           }}
         />
@@ -383,6 +388,23 @@ function MainApp() {
             </View>
             <Text style={[styles.navText, activeTab === 'leaves' && styles.navTextActive]}>
               Cuti
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Dynamic RBAC: Benefit & Reimbursement */}
+        {canAccessMenu(userPermissions, 'benefits') && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('benefits')}
+          >
+            <Ionicons
+              name={activeTab === 'benefits' ? 'wallet' : 'wallet-outline'}
+              size={20}
+              color={activeTab === 'benefits' ? '#10b981' : '#64748b'}
+            />
+            <Text style={[styles.navText, activeTab === 'benefits' && styles.navTextActive]}>
+              Benefit
             </Text>
           </TouchableOpacity>
         )}

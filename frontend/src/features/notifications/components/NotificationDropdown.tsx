@@ -61,6 +61,8 @@ export const NotificationDropdown: React.FC<NotificationDropdownProps> = ({ onNa
     setIsOpen(false);
     if (item.type?.startsWith('leave_') && onNavigateTab) {
       onNavigateTab('leave');
+    } else if (item.type?.startsWith('reimbursement_') && onNavigateTab) {
+      onNavigateTab('benefits');
     }
   };
 

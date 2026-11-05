@@ -14,6 +14,7 @@ import { SettingsView } from './features/settings/components/SettingsView';
 import { IncentiveManagement } from './features/incentives/components/IncentiveManagement';
 import { VisitManagement } from './features/visits/components/VisitManagement';
 import { LeaveManagement } from './features/leave/components/LeaveManagement';
+import { BenefitManagement } from './features/benefits/components/BenefitManagement';
 import { AuthPage } from './features/auth/components/AuthPage';
 import { useAuthStore } from './features/auth/store/useAuthStore';
 import { useInactivityTimeout } from './features/auth/hooks/useInactivityTimeout';
@@ -68,6 +69,8 @@ export function App() {
         return <VisitManagement />;
       case 'leave':
         return <LeaveManagement />;
+      case 'benefits':
+        return <BenefitManagement />;
       case 'stores':
         return <StoreAssignment />;
       case 'products':

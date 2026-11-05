@@ -64,9 +64,41 @@ export interface NotificationItem {
   user_id: string;
   title: string;
   message: string;
-  type: 'leave_request' | 'leave_approved' | 'leave_rejected' | 'system';
+  type: 'leave_request' | 'leave_approved' | 'leave_rejected' | 'reimbursement_request' | 'reimbursement_approved' | 'reimbursement_rejected' | 'general' | 'system';
   reference_id?: string | null;
   is_read: boolean;
+  created_at: string;
+}
+
+export interface BenefitType {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  max_amount: number;
+  period_type: 'monthly' | 'yearly' | 'per_claim';
+  allowed_roles: string[];
+  is_active: boolean;
+}
+
+export interface ReimbursementClaim {
+  id: string;
+  user_id: string;
+  user_name?: string;
+  user_email?: string;
+  user_role?: string;
+  benefit_type_id: string;
+  benefit_type_name?: string;
+  benefit_type_code?: string;
+  claim_date: string;
+  amount: number;
+  description: string;
+  receipt_url?: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  designated_approver_id?: string | null;
+  designated_approver_name?: string;
+  approved_by_name?: string;
+  rejection_reason?: string | null;
   created_at: string;
 }
 

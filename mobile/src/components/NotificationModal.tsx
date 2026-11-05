@@ -88,9 +88,13 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   const getIcon = (type: string) => {
     switch (type) {
       case 'leave_approved':
+      case 'reimbursement_approved':
         return <Ionicons name="checkmark-circle" size={20} color="#10b981" />;
       case 'leave_rejected':
+      case 'reimbursement_rejected':
         return <Ionicons name="close-circle" size={20} color="#f43f5e" />;
+      case 'reimbursement_request':
+        return <Ionicons name="receipt" size={20} color="#fbbf24" />;
       default:
         return <Ionicons name="calendar" size={20} color="#38bdf8" />;
     }

@@ -5,21 +5,24 @@ import {
   Users, 
   Sparkles, 
   Sliders,
-  Tag
+  Tag,
+  Gift
 } from 'lucide-react';
 import { RbacSettingsTab } from './RbacSettingsTab';
 import { TeamManagementTab } from './TeamManagementTab';
 import { BrandManagementTab } from './BrandManagementTab';
+import { BenefitSettingsTab } from './BenefitSettingsTab';
 import { ConfigManagement } from '../../config/components/ConfigManagement';
 import { ThemePickerView } from '../../theme/components/ThemePickerView';
 
 export const SettingsView: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'rbac' | 'teams' | 'brands' | 'config' | 'theme'>('rbac');
+  const [activeTab, setActiveTab] = useState<'rbac' | 'teams' | 'brands' | 'benefits' | 'config' | 'theme'>('rbac');
 
   const tabs = [
     { id: 'rbac' as const, label: 'Hak Akses & Role (RBAC)', icon: ShieldCheck, badge: 'Akses Menu' },
     { id: 'teams' as const, label: 'Manajemen Tim & Anggota', icon: Users, badge: 'Team Leader' },
     { id: 'brands' as const, label: 'Pengaturan Brand', icon: Tag, badge: 'Master Data' },
+    { id: 'benefits' as const, label: 'Pengaturan Benefit & Plafon', icon: Gift, badge: 'Plafon & Role' },
     { id: 'config' as const, label: 'Master Config & Cut-Off', icon: Sliders, badge: 'FR-17' },
     { id: 'theme' as const, label: 'Mode & Gaya Tampilan', icon: Sparkles, badge: '35 Tema' },
   ];
@@ -75,6 +78,7 @@ export const SettingsView: React.FC = () => {
         {activeTab === 'rbac' && <RbacSettingsTab />}
         {activeTab === 'teams' && <TeamManagementTab />}
         {activeTab === 'brands' && <BrandManagementTab />}
+        {activeTab === 'benefits' && <BenefitSettingsTab />}
         {activeTab === 'config' && <ConfigManagement />}
         {activeTab === 'theme' && <ThemePickerView />}
       </div>

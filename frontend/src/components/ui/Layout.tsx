@@ -17,7 +17,8 @@ import {
   Sparkles,
   Route,
   CalendarCheck,
-  Award
+  Award,
+  Wallet
 } from 'lucide-react';
 import { useAuthStore } from '../../features/auth/store/useAuthStore';
 import { useThemeStore } from '../../features/theme/store/useThemeStore';
@@ -49,6 +50,7 @@ export const Layout: React.FC<LayoutProps> = ({ currentTab, onTabChange, childre
     { id: 'attendance', label: 'Absensi Multi-Toko', icon: Clock, badge: 'LIVE' },
     { id: 'visits', label: 'Rute & Kunjungan Toko', icon: Route, badge: 'FR-18' },
     { id: 'leave', label: 'Pengajuan Cuti & Izin', icon: CalendarCheck, badge: 'FR-19' },
+    { id: 'benefits', label: 'Benefit & Reimbursement', icon: Wallet, badge: 'KLAIM' },
     { id: 'stores', label: 'Master Toko & Cabang', icon: Store },
     { id: 'products', label: 'Katalog & Harga Master', icon: Package, badge: 'FR-15' },
     { id: 'targets', label: 'Penetapan Target Omset', icon: Target, badge: 'FR-16' },

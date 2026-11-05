@@ -488,6 +488,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </TouchableOpacity>
         )}
 
+        {/* Benefit & Reimbursement */}
+        {canAccessMenu(permissions, 'benefits') && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => onNavigate('benefits')}>
+            <View style={[styles.actionIcon, { backgroundColor: '#10b981' }]}>
+              <Ionicons name="wallet" size={20} color="#fff" />
+            </View>
+            <Text style={styles.actionBtnTitle}>Reimbursement</Text>
+            <Text style={styles.actionBtnDesc}>Benefit & Klaim Biaya</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Manajemen User (Dinamis sesuai RBAC Web Admin) */}
         {canAccessMenu(permissions, 'users') && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => onNavigate('users')}>
