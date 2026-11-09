@@ -12,6 +12,7 @@ const (
 	PeriodMonthly  PeriodType = "monthly"
 	PeriodYearly   PeriodType = "yearly"
 	PeriodPerClaim PeriodType = "per_claim"
+	PeriodOnce     PeriodType = "once"
 )
 
 type ReimbursementStatus string
@@ -23,16 +24,19 @@ const (
 )
 
 type BenefitType struct {
-	ID           uuid.UUID  `json:"id"`
-	Code         string     `json:"code"`
-	Name         string     `json:"name"`
-	Description  string     `json:"description"`
-	MaxAmount    float64    `json:"max_amount"`
-	PeriodType   PeriodType `json:"period_type"`
-	AllowedRoles []string   `json:"allowed_roles"`
-	IsActive     bool       `json:"is_active"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	ID             uuid.UUID  `json:"id"`
+	Code           string     `json:"code"`
+	Name           string     `json:"name"`
+	Description    string     `json:"description"`
+	MaxAmount      float64    `json:"max_amount"`
+	PeriodType     PeriodType `json:"period_type"`
+	AllowedRoles   []string   `json:"allowed_roles"`
+	IsActive          bool       `json:"is_active"`
+	MinTenureYears    int        `json:"min_tenure_years"`
+	MaxClaimsPerUser  int        `json:"max_claims_per_user"`
+	IsRecurringTenure bool       `json:"is_recurring_tenure"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
 type Reimbursement struct {

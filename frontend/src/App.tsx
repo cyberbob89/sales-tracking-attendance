@@ -8,13 +8,18 @@ import { AttendanceManagement } from './features/attendance/components/Attendanc
 import { ProductManagement } from './features/products/components/ProductManagement';
 import { TargetManagement } from './features/targets/components/TargetManagement';
 import { ConfigManagement } from './features/config/components/ConfigManagement';
-import { ReportView } from './features/reports/components/ReportView';
+import { ReportsManagement } from './features/reports/components/ReportsManagement';
 import { ThemePickerView } from './features/theme/components/ThemePickerView';
 import { SettingsView } from './features/settings/components/SettingsView';
 import { IncentiveManagement } from './features/incentives/components/IncentiveManagement';
 import { VisitManagement } from './features/visits/components/VisitManagement';
 import { LeaveManagement } from './features/leave/components/LeaveManagement';
 import { BenefitManagement } from './features/benefits/components/BenefitManagement';
+import { CustomerManagement } from './features/customers/components/CustomerManagement';
+import { MppManagement } from './features/mpp/components/MppManagement';
+import { PublicApplicantForm } from './features/mpp/components/PublicApplicantForm';
+import { PayrollManagement } from './features/payroll/components/PayrollManagement';
+import { ReportCenterManagement } from './features/report-center/components/ReportCenterManagement';
 import { AuthPage } from './features/auth/components/AuthPage';
 import { useAuthStore } from './features/auth/store/useAuthStore';
 import { useInactivityTimeout } from './features/auth/hooks/useInactivityTimeout';
@@ -23,8 +28,27 @@ import { Loader2, ShieldCheck } from 'lucide-react';
 
 export function App() {
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
+  const [currentSubTab, setCurrentSubTab] = useState<string>('');
   const { isAuthenticated, isLoading, checkSession } = useAuthStore();
   const { initTheme } = useThemeStore();
+
+  const handleTabChange = (tab: string, subTab?: string) => {
+    setCurrentTab(tab);
+    if (subTab) {
+      setCurrentSubTab(subTab);
+    } else {
+      if (tab === 'customers') setCurrentSubTab('follow_up');
+      else if (tab === 'mpp') setCurrentSubTab('jobs');
+      else if (tab === 'payroll') setCurrentSubTab('calculation');
+      else if (tab === 'settings') setCurrentSubTab('rbac');
+      else if (tab === 'benefits') setCurrentSubTab('my_claims');
+      else if (tab === 'targets') setCurrentSubTab('sales');
+      else if (tab === 'reports') setCurrentSubTab('omset');
+      else if (tab === 'incentives') setCurrentSubTab('summary');
+      else if (tab === 'operational_reports') setCurrentSubTab('rekap_absensi');
+      else setCurrentSubTab('');
+    }
+  };
 
   // 1-Hour Inactivity Auto-Logout Guard (60 minutes * 60 seconds * 1000 ms)
   useInactivityTimeout(60 * 60 * 1000);
@@ -33,6 +57,13 @@ export function App() {
     initTheme();
     checkSession();
   }, [initTheme, checkSession]);
+
+  // Public Applicant Form bypass (Candidate fills out form via secure link without login)
+  const urlParams = new URLSearchParams(window.location.search);
+  const applyToken = urlParams.get('apply') || (window.location.pathname.startsWith('/apply/') ? window.location.pathname.split('/apply/')[1] : null);
+  if (applyToken) {
+    return <PublicApplicantForm token={applyToken} />;
+  }
 
   // Loading Screen while verifying active session
   if (isLoading) {
@@ -70,28 +101,36 @@ export function App() {
       case 'leave':
         return <LeaveManagement />;
       case 'benefits':
-        return <BenefitManagement />;
+        return <BenefitManagement activeTab={(currentSubTab || 'my_claims') as any} onTabChange={setCurrentSubTab as any} />;
+      case 'customers':
+        return <CustomerManagement activeSubTab={(currentSubTab || 'follow_up') as any} onSubTabChange={setCurrentSubTab as any} />;
+      case 'mpp':
+        return <MppManagement activeSubTab={(currentSubTab || 'jobs') as any} onSubTabChange={setCurrentSubTab as any} />;
+      case 'payroll':
+        return <PayrollManagement activeSubTab={(currentSubTab || 'calculation') as any} onSubTabChange={setCurrentSubTab as any} />;
       case 'stores':
         return <StoreAssignment />;
       case 'products':
         return <ProductManagement />;
       case 'targets':
-        return <TargetManagement />;
+        return <TargetManagement activeView={(currentSubTab || 'sales') as any} onViewChange={setCurrentSubTab as any} />;
       case 'reports':
-        return <ReportView />;
+        return <ReportsManagement activeSubTab={(currentSubTab || 'omset') as any} onSubTabChange={setCurrentSubTab as any} />;
       case 'incentives':
-        return <IncentiveManagement />;
+        return <IncentiveManagement activeTab={(currentSubTab || 'summary') as any} onTabChange={setCurrentSubTab as any} />;
+      case 'operational_reports':
+        return <ReportCenterManagement activeSubTab={(currentSubTab || 'rekap_absensi') as any} onSubTabChange={setCurrentSubTab as any} />;
       case 'config':
       case 'theme':
       case 'settings':
-        return <SettingsView />;
+        return <SettingsView activeTab={(currentSubTab || 'rbac') as any} onTabChange={setCurrentSubTab as any} />;
       default:
         return <DashboardOverview onNavigate={setCurrentTab} />;
     }
   };
 
   return (
-    <Layout currentTab={currentTab} onTabChange={setCurrentTab}>
+    <Layout currentTab={currentTab} currentSubTab={currentSubTab} onTabChange={handleTabChange}>
       {renderContent()}
     </Layout>
   );

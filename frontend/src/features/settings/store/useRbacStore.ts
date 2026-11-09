@@ -14,22 +14,76 @@ export interface MenuItemDef {
   label: string;
   description: string;
   category: 'core' | 'operations' | 'analytics' | 'system';
+  isSubMenu?: boolean;
+  parentId?: string;
+  parentLabel?: string;
 }
 
 export const SYSTEM_MENUS: MenuItemDef[] = [
+  // Core
   { id: 'dashboard', label: 'Dashboard Utama', description: 'Ringkasan KPI, omset, dan metrik penjualan', category: 'core' },
   { id: 'users', label: 'Manajemen User', description: 'Kelola akun user, kredensial, dan hak akses', category: 'core' },
+
+  // Operasional & Karyawan
   { id: 'assignments', label: 'List Penempatan', description: 'Penugasan sales ke toko cabang', category: 'operations' },
   { id: 'attendance', label: 'Absensi Multi-Toko', description: 'Clock In / Clock Out GPS & verifikasi toko', category: 'operations' },
   { id: 'visits', label: 'Rute & Kunjungan Toko', description: 'Jadwal PJP, beat route, dan check-in geofence toko', category: 'operations' },
   { id: 'leave', label: 'Pengajuan Cuti & Izin', description: 'Manajemen permohonan cuti, izin sakit, dan approval', category: 'operations' },
-  { id: 'benefits', label: 'Benefit & Reimbursement', description: 'Klaim reimbursement karyawan dan program benefit', category: 'operations' },
-  { id: 'stores', label: 'Master Toko & Cabang', description: 'Kelola cabang toko dan target omset per toko', category: 'operations' },
+
+  // Benefit & Reimbursement + Sub-menus
+  { id: 'benefits', label: 'Benefit & Reimbursement', description: 'Menu induk program benefit & reimbursement', category: 'operations' },
+  { id: 'benefit_claims', label: 'Klaim Benefit Saya', description: 'Pengajuan reimbursement & riwayat klaim kwitansi pribadi', category: 'operations', isSubMenu: true, parentId: 'benefits', parentLabel: 'Benefit & Reimbursement' },
+  { id: 'benefit_inbox', label: 'Inbox Persetujuan Klaim', description: 'Verifikasi & approval klaim bawahan oleh Team Leader / Admin', category: 'operations', isSubMenu: true, parentId: 'benefits', parentLabel: 'Benefit & Reimbursement' },
+  { id: 'benefit_catalog', label: 'Katalog Program Benefit', description: 'Katalog tunjangan, plafon role, dan benefit umroh', category: 'operations', isSubMenu: true, parentId: 'benefits', parentLabel: 'Benefit & Reimbursement' },
+
+  // Customer & CRM + Sub-menus
+  { id: 'customers', label: 'Customer & CRM', description: 'Menu induk manajemen database pelanggan dan customer experience', category: 'operations' },
+  { id: 'customer_follow_up', label: 'Follow Up Customer', description: 'Database pelanggan, kontak, riwayat follow up, dan WhatsApp', category: 'operations', isSubMenu: true, parentId: 'customers', parentLabel: 'Customer & CRM' },
+  { id: 'customer_x2c', label: 'Experience to Customer (X2C)', description: 'Pencatatan tindakan delighting sales, unboxing support, dan kepuasan', category: 'operations', isSubMenu: true, parentId: 'customers', parentLabel: 'Customer & CRM' },
+
+  // Man Power Planning (MPP) + Sub-menus
+  { id: 'mpp', label: 'MPP (Man Power Planning)', description: 'Menu induk perencanaan alokasi headcount dan rekrutmen karyawan', category: 'operations' },
+  { id: 'mpp_jobs', label: 'Lowongan Kerja', description: 'Master lowongan kerja, kuota penempatan, hierarki, dan tanggal', category: 'operations', isSubMenu: true, parentId: 'mpp', parentLabel: 'MPP (Man Power Planning)' },
+  { id: 'mpp_applicants', label: 'Daftar Pelamar', description: 'Database pelamar, undangan form mandiri, dan konversi ke user', category: 'operations', isSubMenu: true, parentId: 'mpp', parentLabel: 'MPP (Man Power Planning)' },
+
+  // Payroll & Penggajian Karyawan + Sub-menus
+  { id: 'payroll', label: 'Payroll & Gaji Karyawan', description: 'Menu induk kalkulasi gaji, upah lembur per jam, potongan BPJS, dan PPh 21', category: 'operations' },
+  { id: 'payroll_calculation', label: 'Kalkulasi & Slip Gaji', description: 'Generate perhitungan gaji bulanan, upah lembur, dan cetak slip gaji karyawan', category: 'operations', isSubMenu: true, parentId: 'payroll', parentLabel: 'Payroll & Gaji Karyawan' },
+  { id: 'payroll_overtime', label: 'Setting Lembur Karyawan', description: 'Konfigurasi tarif upah lembur per jam (weekday, weekend, hari libur nasional)', category: 'operations', isSubMenu: true, parentId: 'payroll', parentLabel: 'Payroll & Gaji Karyawan' },
+  { id: 'payroll_bpjs', label: 'Setting Potongan BPJS', description: 'Konfigurasi iuran BPJS TK (JHT, JP, JKK, JKM) dan BPJS Kesehatan karyawan & perusahaan', category: 'operations', isSubMenu: true, parentId: 'payroll', parentLabel: 'Payroll & Gaji Karyawan' },
+  { id: 'payroll_pph21', label: 'Setting Tarif PPh 21', description: 'Konfigurasi bracket tarif efektif rata-rata bulanan PPh 21 (TER PP 58/2023)', category: 'operations', isSubMenu: true, parentId: 'payroll', parentLabel: 'Payroll & Gaji Karyawan' },
+
+  // Master Toko & Produk
+  { id: 'stores', label: 'Master Toko & Cabang', description: 'Kelola cabang toko dan radius GPS penempatan', category: 'operations' },
   { id: 'products', label: 'Katalog & Harga Master', description: 'Daftar produk, SKU, varian, dan template upload', category: 'operations' },
-  { id: 'targets', label: 'Penetapan Target Omset', description: 'Target nominal bulanan sales & realisasi', category: 'analytics' },
-  { id: 'reports', label: 'Laporan Konsolidasi', description: 'Rekapitulasi penjualan bulan berjalan dan log harian', category: 'analytics' },
-  { id: 'incentives', label: 'Insentif & Komisi Sales', description: 'Perhitungan komisi, bonus tiering, dan rekap slip', category: 'analytics' },
-  { id: 'settings', label: 'Pengaturan Sistem', description: 'RBAC, Manajemen Tim, Master Config, dan Tema', category: 'system' },
+
+  // Penetapan Target Omset + Sub-menus
+  { id: 'targets', label: 'Penetapan Target Omset', description: 'Menu induk target nominal bulanan sales & toko cabang', category: 'analytics' },
+  { id: 'target_sales', label: 'Target Omset Sales', description: 'Target nominal omset staf sales per toko cabang', category: 'analytics', isSubMenu: true, parentId: 'targets', parentLabel: 'Penetapan Target Omset' },
+  { id: 'target_stores', label: 'Target Toko & Cabang', description: 'Target nominal omset master cabang toko', category: 'analytics', isSubMenu: true, parentId: 'targets', parentLabel: 'Penetapan Target Omset' },
+
+  // Laporan & Insentif + Sub-menus
+  { id: 'reports', label: 'Laporan Konsolidasi', description: 'Menu induk laporan rekapitulasi penjualan, omset, dan performa produk', category: 'analytics' },
+  { id: 'report_omset', label: 'Laporan Omset', description: 'Rekapitulasi omset penjualan, cut-off bulanan, dan log transaksi harian', category: 'analytics', isSubMenu: true, parentId: 'reports', parentLabel: 'Laporan Konsolidasi' },
+  { id: 'report_focus_products', label: 'Laporan Produk Fokus', description: 'Laporan pencapaian penjualan produk highlight perusahaan dan reward insentif', category: 'analytics', isSubMenu: true, parentId: 'reports', parentLabel: 'Laporan Konsolidasi' },
+  { id: 'report_focus_settings', label: 'Setting Produk Fokus', description: 'Konfigurasi target dan skema insentif produk fokus bulan berjalan', category: 'analytics', isSubMenu: true, parentId: 'reports', parentLabel: 'Laporan Konsolidasi' },
+  { id: 'incentives', label: 'Insentif & Komisi Sales', description: 'Menu induk perhitungan insentif & komisi sales', category: 'analytics' },
+  { id: 'incentive_summary', label: 'Ringkasan Komisi & Payout', description: 'Kalkulasi pencapaian omset vs reward komisi sales', category: 'analytics', isSubMenu: true, parentId: 'incentives', parentLabel: 'Insentif & Komisi Sales' },
+  { id: 'incentive_schemes', label: 'Skema & Aturan Komisi', description: 'Master tiering persentase pencapaian dan reward nominal', category: 'analytics', isSubMenu: true, parentId: 'incentives', parentLabel: 'Insentif & Komisi Sales' },
+
+  // Menu Report Operasional + Sub-menus
+  { id: 'operational_reports', label: 'Report', description: 'Pusat laporan operasional, rekapitulasi kehadiran, cuti, izin, dan sakit karyawan', category: 'analytics' },
+  { id: 'attendance_recap', label: 'Rekap Absensi', description: 'Rekapitulasi absensi per periode tanggal, clock-in, clock-out, cuti, izin, sakit, dan export Excel', category: 'analytics', isSubMenu: true, parentId: 'operational_reports', parentLabel: 'Report' },
+
+  // Pengaturan Sistem + Sub-menus
+  { id: 'settings', label: 'Pengaturan Sistem', description: 'Menu induk pusat kendali konfigurasi & parameter global', category: 'system' },
+  { id: 'settings_rbac', label: 'Hak Akses & Role (RBAC)', description: 'Matriks kontrol hak akses menu dan sub-menu', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
+  { id: 'settings_teams', label: 'Manajemen Tim & Anggota', description: 'Struktur tim sales dan penetapan Team Leader', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
+  { id: 'settings_brands', label: 'Pengaturan Brand', description: 'Master data brand dan kategori produk', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
+  { id: 'settings_benefits', label: 'Pengaturan Benefit & Plafon', description: 'Plafon klaim tahunan dan kriteria benefit umroh', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
+  { id: 'settings_config', label: 'Master Config & Cut-Off', description: 'Konfigurasi global cut-off tanggal penjualan', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
+  { id: 'settings_theme', label: 'Mode & Gaya Tampilan', description: 'Kustomisasi 35 gaya visual dan tema warna', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
+  { id: 'wa_templates', label: 'Template Pesan WhatsApp', description: 'Kustomisasi template chat WhatsApp untuk customer dan user', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
 ];
 
 export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermission>> = {
@@ -41,12 +95,42 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     visits: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     leave: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     benefits: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    benefit_claims: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    benefit_inbox: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    benefit_catalog: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    customers: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    customer_follow_up: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    customer_x2c: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    mpp: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    mpp_jobs: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    mpp_applicants: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    payroll: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    payroll_calculation: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    payroll_overtime: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    payroll_bpjs: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    payroll_pph21: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     stores: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     products: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     targets: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    target_sales: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    target_stores: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     reports: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    report_omset: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    report_focus_products: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    report_focus_settings: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     incentives: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    incentive_summary: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    incentive_schemes: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    operational_reports: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    attendance_recap: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     settings: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    settings_rbac: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    settings_teams: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    settings_brands: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    settings_benefits: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    settings_config: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    settings_theme: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    wa_templates: { can_view: true, can_create: true, can_edit: true, can_delete: true },
   },
   team_leader: {
     dashboard: { can_view: true, can_create: false, can_edit: false, can_delete: false },
@@ -56,12 +140,42 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     visits: { can_view: true, can_create: true, can_edit: true, can_delete: false },
     leave: { can_view: true, can_create: true, can_edit: true, can_delete: false },
     benefits: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    benefit_claims: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    benefit_inbox: { can_view: true, can_create: false, can_edit: true, can_delete: false },
+    benefit_catalog: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    customers: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    customer_follow_up: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    customer_x2c: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    mpp: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    mpp_jobs: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    mpp_applicants: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    payroll: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll_calculation: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll_overtime: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll_bpjs: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll_pph21: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     stores: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     products: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     targets: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    target_sales: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    target_stores: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     reports: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    report_omset: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    report_focus_products: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    report_focus_settings: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     incentives: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    incentive_summary: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    incentive_schemes: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    operational_reports: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    attendance_recap: { can_view: true, can_create: true, can_edit: false, can_delete: false },
     settings: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_rbac: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_teams: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    settings_brands: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_benefits: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_config: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_theme: { can_view: true, can_create: false, can_edit: true, can_delete: false },
+    wa_templates: { can_view: true, can_create: false, can_edit: false, can_delete: false },
   },
   sales: {
     dashboard: { can_view: true, can_create: false, can_edit: false, can_delete: false },
@@ -71,12 +185,42 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     visits: { can_view: true, can_create: true, can_edit: true, can_delete: false },
     leave: { can_view: true, can_create: true, can_edit: false, can_delete: false },
     benefits: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    benefit_claims: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    benefit_inbox: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    benefit_catalog: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    customers: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    customer_follow_up: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    customer_x2c: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    mpp: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    mpp_jobs: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    mpp_applicants: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll_calculation: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll_overtime: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll_bpjs: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    payroll_pph21: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     stores: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     products: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     targets: { can_view: false, can_create: false, can_edit: false, can_delete: false },
-    reports: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    target_sales: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    target_stores: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    reports: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    report_omset: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    report_focus_products: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    report_focus_settings: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     incentives: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    incentive_summary: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    incentive_schemes: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    operational_reports: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    attendance_recap: { can_view: true, can_create: true, can_edit: false, can_delete: false },
     settings: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_rbac: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_teams: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_brands: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_benefits: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_config: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    settings_theme: { can_view: true, can_create: false, can_edit: true, can_delete: false },
+    wa_templates: { can_view: true, can_create: false, can_edit: false, can_delete: false },
   },
 };
 
@@ -93,7 +237,13 @@ interface RbacState {
     value: boolean
   ) => void;
   savePermissions: () => Promise<boolean>;
+  toggleMenuAccess: (role: UserRole, menuId: string, enabled: boolean) => void;
   hasMenuAccess: (role: UserRole | undefined, menuId: string) => boolean;
+  hasOperationAccess: (
+    role: UserRole | undefined,
+    menuId: string,
+    operation: 'view' | 'create' | 'edit' | 'delete'
+  ) => boolean;
 }
 
 export const useRbacStore = create<RbacState>((set, get) => ({
@@ -183,6 +333,57 @@ export const useRbacStore = create<RbacState>((set, get) => ({
     });
   },
 
+  toggleMenuAccess: (role, menuId, enabled) => {
+    set((state) => {
+      const updated = { ...state.permissions };
+      if (!updated[role]) {
+        updated[role] = {};
+      }
+
+      const setPerm = (id: string, val: boolean) => {
+        updated[role][id] = {
+          can_view: val,
+          can_create: val,
+          can_edit: val,
+          can_delete: val,
+        };
+      };
+
+      // Set target menu/sub-menu permission
+      setPerm(menuId, enabled);
+
+      const targetDef = SYSTEM_MENUS.find((m) => m.id === menuId);
+
+      // Case A: If target is a Parent Menu, cascade to all its sub-menus
+      const subMenus = SYSTEM_MENUS.filter((m) => m.parentId === menuId);
+      if (subMenus.length > 0) {
+        subMenus.forEach((sub) => {
+          setPerm(sub.id, enabled);
+        });
+      }
+
+      // Case B: If target is a Sub-Menu
+      if (targetDef?.parentId) {
+        const parentId = targetDef.parentId;
+        if (enabled) {
+          // If any sub-menu is enabled, parent menu must be enabled
+          setPerm(parentId, true);
+        } else {
+          // If a sub-menu is disabled, check if all siblings are now disabled
+          const hasAnySiblingActive = SYSTEM_MENUS
+            .filter((m) => m.parentId === parentId && m.id !== menuId)
+            .some((sibling) => updated[role][sibling.id]?.can_view === true);
+
+          if (!hasAnySiblingActive) {
+            setPerm(parentId, false);
+          }
+        }
+      }
+
+      return { permissions: updated };
+    });
+  },
+
   savePermissions: async () => {
     try {
       set({ isSaving: true, error: null });
@@ -233,10 +434,30 @@ export const useRbacStore = create<RbacState>((set, get) => ({
     if (role === 'admin') return true;
 
     const rolePerms = get().permissions[role];
+    if (!rolePerms) return false;
+
+    // Direct permission check
+    if (rolePerms[menuId]?.can_view) return true;
+
+    // If it's a parent menu, grant access if any of its registered sub-menus has can_view
+    const hasAnySubAccess = SYSTEM_MENUS.some(
+      m => m.parentId === menuId && rolePerms[m.id]?.can_view === true
+    );
+    if (hasAnySubAccess) return true;
+
+    return false;
+  },
+
+  hasOperationAccess: (role, menuId, operation) => {
+    if (!role) return false;
+    if (role === 'admin') return true;
+
+    const rolePerms = get().permissions[role];
     if (!rolePerms || !rolePerms[menuId]) {
       return false;
     }
-    return rolePerms[menuId].can_view;
+    const key = `can_${operation}` as keyof MenuPermission;
+    return !!rolePerms[menuId][key];
   },
 }));
 

@@ -101,7 +101,7 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
   const [manualDate, setManualDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({});
   const [searchVariant, setSearchVariant] = useState('');
-  const [manualItemTab, setManualItemTab] = useState<'sold' | 'catalog'>('sold');
+  const [manualItemTab, setManualItemTab] = useState<'all' | 'sold'>('all');
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
 
   // Manual Mode: 'add' (Akumulasi / Tambah ke Omset Akhir) vs 'replace' (Koreksi / Ganti Total)
@@ -767,7 +767,7 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
     }
 
     setItemQuantities(initialQtys);
-    setManualItemTab(hasSold ? 'sold' : 'catalog');
+    setManualItemTab('all');
     setManualModalVisible(true);
   };
 
@@ -820,16 +820,27 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
 
   // Filtered variants in manual modal
   const filteredVariants = useMemo(() => {
-    if (!searchVariant) return variants;
     const q = searchVariant.toLowerCase();
-    return variants.filter(
+    const list = variants.filter(
       (v) =>
+        !q ||
         v.sku.toLowerCase().includes(q) ||
         v.variant_name.toLowerCase().includes(q) ||
         v.products?.name?.toLowerCase().includes(q) ||
         v.products?.brand?.toLowerCase().includes(q)
     );
-  }, [variants, searchVariant]);
+
+    // Prioritaskan barang yang sudah terupdate/terjual (> 0) di urutan paling atas, lalu seluruh barang terdaftar (0)
+    return list.slice().sort((a, b) => {
+      const qtyA = itemQuantities[a.id] || 0;
+      const qtyB = itemQuantities[b.id] || 0;
+      if (qtyA > 0 && qtyB === 0) return -1;
+      if (qtyA === 0 && qtyB > 0) return 1;
+      const nameA = `${a.products?.name || ''} ${a.variant_name || ''}`.toLowerCase();
+      const nameB = `${b.products?.name || ''} ${b.variant_name || ''}`.toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  }, [variants, searchVariant, itemQuantities]);
 
   // List of variants that have been sold (> 0) on the active manual modal
   const soldVariants = useMemo(() => {
@@ -1464,8 +1475,27 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
               </View>
             </View>
 
-            {/* View Switcher: Item Terjual vs Katalog Produk */}
+            {/* View Switcher: Semua Barang vs Item Terjual */}
             <View style={styles.modalTabContainer}>
+              <TouchableOpacity
+                style={[styles.modalTabBtn, manualItemTab === 'all' && styles.modalTabBtnActive]}
+                onPress={() => setManualItemTab('all')}
+              >
+                <Ionicons
+                  name="layers"
+                  size={14}
+                  color={manualItemTab === 'all' ? '#fff' : '#94a3b8'}
+                />
+                <Text
+                  style={[
+                    styles.modalTabBtnText,
+                    manualItemTab === 'all' && styles.modalTabBtnTextActive,
+                  ]}
+                >
+                  Semua Barang ({variants.length})
+                </Text>
+              </TouchableOpacity>
+
               <TouchableOpacity
                 style={[styles.modalTabBtn, manualItemTab === 'sold' && styles.modalTabBtnActive]}
                 onPress={() => setManualItemTab('sold')}
@@ -1484,25 +1514,6 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
                   Item Terjual ({soldVariants.length})
                 </Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalTabBtn, manualItemTab === 'catalog' && styles.modalTabBtnActive]}
-                onPress={() => setManualItemTab('catalog')}
-              >
-                <Ionicons
-                  name="add-circle"
-                  size={14}
-                  color={manualItemTab === 'catalog' ? '#fff' : '#94a3b8'}
-                />
-                <Text
-                  style={[
-                    styles.modalTabBtnText,
-                    manualItemTab === 'catalog' && styles.modalTabBtnTextActive,
-                  ]}
-                >
-                  Katalog Produk (+ Tambah)
-                </Text>
-              </TouchableOpacity>
             </View>
 
             {/* Search Variant */}
@@ -1512,7 +1523,7 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
                 style={styles.searchInput}
                 value={searchVariant}
                 onChangeText={setSearchVariant}
-                placeholder={manualItemTab === 'sold' ? "Cari di item terjual..." : "Cari di katalog produk (SKU/Nama)..."}
+                placeholder={manualItemTab === 'sold' ? "Cari di item terjual..." : "Cari di seluruh barang terdaftar (SKU/Nama)..."}
                 placeholderTextColor="#64748b"
               />
               {searchVariant ? (
@@ -1529,14 +1540,14 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
                   <Ionicons name="cube-outline" size={32} color="#64748b" />
                   <Text style={styles.modalEmptyTitle}>Belum Ada Item Terjual</Text>
                   <Text style={styles.modalEmptyDesc}>
-                    Belum ada barang yang tercatat pada tanggal {manualDate}. Pilih tab 'Katalog Produk' di atas untuk menambahkan penjualan barang.
+                    Belum ada barang yang tercatat pada tanggal {manualDate}. Silakan ubah kuantitas barang dari daftar Semua Barang di bawah ini.
                   </Text>
                   <TouchableOpacity
                     style={styles.modalEmptyBtn}
-                    onPress={() => setManualItemTab('catalog')}
+                    onPress={() => setManualItemTab('all')}
                   >
-                    <Ionicons name="add-circle" size={16} color="#fff" />
-                    <Text style={styles.modalEmptyBtnText}>Buka Katalog Produk</Text>
+                    <Ionicons name="layers" size={16} color="#fff" />
+                    <Text style={styles.modalEmptyBtnText}>Lihat Semua Barang Terdaftar</Text>
                   </TouchableOpacity>
                 </View>
               ) : (manualItemTab === 'sold' ? filteredSoldVariants : filteredVariants).length === 0 ? (
@@ -1551,15 +1562,26 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
                   return (
                     <View key={v.id} style={styles.variantRowCard}>
                       <View style={{ flex: 1, marginRight: 8 }}>
-                        <View style={styles.brandBadge}>
-                          <Text style={styles.brandBadgeText}>
-                            {v.products?.brand || 'PRODUK'}
-                          </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                          <View style={styles.brandBadge}>
+                            <Text style={styles.brandBadgeText}>
+                              {v.products?.brand || 'PRODUK'}
+                            </Text>
+                          </View>
+                          <Text style={styles.variantSku}>SKU: {v.sku}</Text>
+                          {qty > 0 ? (
+                            <View style={{ backgroundColor: 'rgba(16, 185, 129, 0.15)', borderWidth: 1, borderColor: '#10b981', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1 }}>
+                              <Text style={{ color: '#10b981', fontSize: 10, fontWeight: '700' }}>Terupdate: {qty} unit</Text>
+                            </View>
+                          ) : (
+                            <View style={{ backgroundColor: '#1e293b', borderWidth: 1, borderColor: '#334155', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1 }}>
+                              <Text style={{ color: '#64748b', fontSize: 10 }}>0 unit</Text>
+                            </View>
+                          )}
                         </View>
                         <Text style={styles.variantTitle}>
                           {v.products?.name} - {v.variant_name}
                         </Text>
-                        <Text style={styles.variantSku}>SKU: {v.sku}</Text>
                         <Text style={styles.variantPrice}>@ {formatIDR(v.price)}</Text>
                       </View>
 

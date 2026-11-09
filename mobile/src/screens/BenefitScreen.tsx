@@ -121,6 +121,71 @@ export const BenefitScreen: React.FC<BenefitScreenProps> = ({ user, onNavigateHo
       return;
     }
 
+    if (selectedBenefit.min_tenure_years && selectedBenefit.min_tenure_years > 0) {
+      const joinStr = user.joined_at || user.created_at;
+      if (joinStr) {
+        const joinDate = new Date(joinStr);
+        const now = new Date();
+        const diffMs = now.getTime() - joinDate.getTime();
+        const tenureYears = diffMs / (1000 * 60 * 60 * 24 * 365.25);
+        if (tenureYears < selectedBenefit.min_tenure_years) {
+          const years = Math.floor(tenureYears);
+          const months = Math.floor((tenureYears - years) * 12);
+          Alert.alert(
+            'Masa Kerja Belum Memenuhi Syarat',
+            `Pengajuan ${selectedBenefit.name} memerlukan masa kerja minimal ${selectedBenefit.min_tenure_years} tahun. Masa kerja Anda saat ini baru ${years} tahun ${months} bulan.`
+          );
+          return;
+        }
+      }
+    }
+
+    // Validasi pembatasan kuota dinamis & siklus kelipatan masa kerja
+    const maxClaims = selectedBenefit.max_claims_per_user ?? (selectedBenefit.period_type === 'once' ? 1 : 0);
+    const isRecurring = !!selectedBenefit.is_recurring_tenure;
+    const minTenure = selectedBenefit.min_tenure_years || 0;
+
+    if (maxClaims > 0 || isRecurring || selectedBenefit.period_type === 'once' || selectedBenefit.code === 'UMR-01') {
+      const { data: existingClaims } = await supabase
+        .from('reimbursements')
+        .select('id, status, claim_date')
+        .eq('user_id', user.id)
+        .eq('benefit_type_id', selectedBenefit.id)
+        .neq('status', 'rejected');
+
+      const claimCount = existingClaims ? existingClaims.length : 0;
+
+      let allowedQuota = maxClaims > 0 ? maxClaims : 1;
+      let nextCycleTenureYears = minTenure;
+
+      if (isRecurring && minTenure > 0) {
+        let tenureYears = 0;
+        const rawJoin = user.joined_at || (user as any).created_at;
+        if (rawJoin) {
+          const joinTime = new Date(rawJoin).getTime();
+          tenureYears = Math.max(0, (Date.now() - joinTime) / (1000 * 60 * 60 * 24 * 365.25));
+        }
+        const cyclesEarned = Math.floor(tenureYears / minTenure);
+        allowedQuota = maxClaims > 0 ? Math.min(cyclesEarned, maxClaims) : cyclesEarned;
+        nextCycleTenureYears = (claimCount + 1) * minTenure;
+      }
+
+      if (claimCount >= allowedQuota) {
+        if (isRecurring && minTenure > 0) {
+          Alert.alert(
+            'Batas Siklus Tercapai',
+            `Benefit "${selectedBenefit.name}" memiliki siklus perulangan setiap kelipatan ${minTenure} tahun. Anda telah mengajukan ${claimCount} kali. Kuota berikutnya terbuka setelah masa kerja mencapai ${nextCycleTenureYears} tahun.`
+          );
+        } else {
+          Alert.alert(
+            'Batas Kuota Tercapai',
+            `Benefit "${selectedBenefit.name}" dibatasi maksimal ${allowedQuota} kali per karyawan. Anda sudah mengajukan ${claimCount} kali (Status: Tercatat aktif / disetujui).`
+          );
+        }
+        return;
+      }
+    }
+
     try {
       setSubmitting(true);
       const res = await submitReimbursementClaim({
@@ -470,7 +535,11 @@ export const BenefitScreen: React.FC<BenefitScreenProps> = ({ user, onNavigateHo
                 <View style={styles.catalogTop}>
                   <Text style={styles.catalogCode}>{item.code}</Text>
                   <Text style={styles.catalogPeriod}>
-                    {item.period_type === 'yearly'
+                    {item.period_type === 'once'
+                      ? item.is_recurring_tenure
+                        ? `Siklus ${item.min_tenure_years || 7} Thn`
+                        : `Maks ${item.max_claims_per_user || 1}x`
+                      : item.period_type === 'yearly'
                       ? 'Per Tahun'
                       : item.period_type === 'per_claim'
                       ? 'Per Kasus'
@@ -881,3 +950,4 @@ const styles = StyleSheet.create({
   },
   submitModalText: { color: '#fff', fontSize: 11, fontWeight: '700' },
 });
+

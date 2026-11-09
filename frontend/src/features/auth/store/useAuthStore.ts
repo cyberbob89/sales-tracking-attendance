@@ -10,6 +10,10 @@ export interface UserProfile {
   role: UserRole;
   avatar_url?: string;
   is_active?: boolean;
+  phone?: string;
+  leave_balance?: number;
+  joined_at?: string;
+  created_at?: string;
 }
 
 interface RegisterParams {
@@ -30,6 +34,7 @@ interface AuthState {
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (params: RegisterParams) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
+  updateUserProfile: (partial: Partial<UserProfile>) => void;
   clearError: () => void;
   setInactivityNotice: (msg: string | null) => void;
 }
@@ -44,6 +49,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   clearError: () => set({ error: null }),
   setInactivityNotice: (msg) => set({ inactivityNotice: msg }),
+  updateUserProfile: (partial) => set((state) => ({
+    user: state.user ? { ...state.user, ...partial } : null
+  })),
 
   checkSession: async () => {
     try {

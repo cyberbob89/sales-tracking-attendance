@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   Target, 
   Save, 
@@ -19,6 +19,8 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { useAuthStore } from '../../auth/store/useAuthStore';
+import { useRbacStore } from '../../settings/store/useRbacStore';
 import { getAchievementColor } from '../../reports/components/ReportView';
 
 interface StoreInfo {
@@ -53,12 +55,39 @@ interface StoreTargetItem {
   targetId?: string;
 }
 
-export const TargetManagement: React.FC = () => {
+interface TargetManagementProps {
+  activeView?: 'sales' | 'stores';
+  onViewChange?: (view: 'sales' | 'stores') => void;
+}
+
+export const TargetManagement: React.FC<TargetManagementProps> = ({
+  activeView: propView,
+  onViewChange
+}) => {
+  const { user } = useAuthStore();
+  const { hasMenuAccess } = useRbacStore();
+
+  const canSales = hasMenuAccess(user?.role, 'target_sales');
+  const canStores = hasMenuAccess(user?.role, 'target_stores');
+  const defaultView: 'sales' | 'stores' = canSales ? 'sales' : 'stores';
+
   const [salesStaffTargets, setSalesStaffTargets] = useState<SalesStaffTargetItem[]>([]);
   const [storeTargets, setStoreTargets] = useState<StoreTargetItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeView, setActiveView] = useState<'sales' | 'stores'>('sales');
+  const [internalView, setInternalView] = useState<'sales' | 'stores'>(defaultView);
+
+  const activeView = useMemo(() => {
+    const candidate = propView || internalView;
+    if (candidate === 'sales' && canSales) return 'sales';
+    if (candidate === 'stores' && canStores) return 'stores';
+    return defaultView;
+  }, [propView, internalView, canSales, canStores, defaultView]);
+
+  const setActiveView = (v: 'sales' | 'stores') => {
+    setInternalView(v);
+    if (onViewChange) onViewChange(v);
+  };
 
   // Month & Year Selector (Synchronized with Master Toko!)
   const [targetMonth, setTargetMonth] = useState<number>(new Date().getMonth() + 1);
@@ -402,24 +431,28 @@ export const TargetManagement: React.FC = () => {
       {/* Control Bar: View Switcher & Month/Year Picker */}
       <div className="glass-panel p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center p-1 bg-slate-900 border border-slate-800 rounded-xl text-xs font-medium">
-          <button
-            onClick={() => setActiveView('sales')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center space-x-1.5 ${
-              activeView === 'sales' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Target Staf Sales (Multi-Toko Grouping)</span>
-          </button>
-          <button
-            onClick={() => setActiveView('stores')}
-            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center space-x-1.5 ${
-              activeView === 'stores' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Store className="w-3.5 h-3.5" />
-            <span>Target Cabang Toko (Master Cabang)</span>
-          </button>
+          {canSales && (
+            <button
+              onClick={() => setActiveView('sales')}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center space-x-1.5 ${
+                activeView === 'sales' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>Target Staf Sales (Multi-Toko Grouping)</span>
+            </button>
+          )}
+          {canStores && (
+            <button
+              onClick={() => setActiveView('stores')}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center space-x-1.5 ${
+                activeView === 'stores' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Target Cabang Toko (Master Cabang)</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center space-x-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs">

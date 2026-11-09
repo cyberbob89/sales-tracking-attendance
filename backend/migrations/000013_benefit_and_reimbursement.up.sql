@@ -64,3 +64,4 @@ ON CONFLICT (role, menu_id) DO UPDATE SET
 -- 5. Grant Supabase permissions
 GRANT ALL ON TABLE benefit_types TO anon, authenticated, postgres, service_role;
 GRANT ALL ON TABLE reimbursements TO anon, authenticated, postgres, service_role;
+

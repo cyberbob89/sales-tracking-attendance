@@ -75,6 +75,7 @@ func main() {
 	txHandler := handler.NewTransactionHandler(txUC, syncUC)
 	dashHandler := handler.NewDashboardHandler(targetUC)
 	adminHandler := handler.NewAdminHandler(adminUserUC, adminStoreUC, adminProductUC, adminTargetUC, adminConfigUC)
+	voipHandler := handler.NewVoipHandler(cfg)
 
 	// 6. Setup Router
 	router := delivery.SetupRouter(delivery.RouterParams{
@@ -85,6 +86,7 @@ func main() {
 		TxHandler:      txHandler,
 		DashHandler:    dashHandler,
 		AdminHandler:   adminHandler,
+		VoipHandler:    voipHandler,
 	})
 
 	server := &http.Server{

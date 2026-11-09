@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { 
   ShieldCheck, 
   Save, 
@@ -13,9 +13,13 @@ import {
   Eye,
   PlusSquare,
   Edit,
-  Trash2
+  Trash2,
+  Search,
+  CornerDownRight,
+  Filter,
+  CheckCheck
 } from 'lucide-react';
-import { useRbacStore, SYSTEM_MENUS, MenuPermission } from '../store/useRbacStore';
+import { useRbacStore, SYSTEM_MENUS, MenuPermission, MenuItemDef } from '../store/useRbacStore';
 import { UserRole } from '../../auth/store/useAuthStore';
 
 export const RbacSettingsTab: React.FC = () => {
@@ -25,11 +29,13 @@ export const RbacSettingsTab: React.FC = () => {
     isSaving, 
     error, 
     fetchPermissions, 
-    updatePermission, 
+    toggleMenuAccess, 
     savePermissions 
   } = useRbacStore();
 
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   useEffect(() => {
     fetchPermissions();
@@ -49,6 +55,24 @@ export const RbacSettingsTab: React.FC = () => {
     { id: 'sales', label: 'Sales Staf', badge: 'Staf Lapangan', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' },
   ];
 
+  const categories = [
+    { id: 'all', label: 'Semua Menu & Sub-Menu' },
+    { id: 'core', label: 'Core / Utama' },
+    { id: 'operations', label: 'Operasional, Benefit & MPP' },
+    { id: 'analytics', label: 'Target, Laporan & Komisi' },
+    { id: 'system', label: 'Pengaturan & Sistem' },
+  ];
+
+  const filteredMenus = useMemo(() => {
+    return SYSTEM_MENUS.filter(m => {
+      const matchCat = selectedCategory === 'all' || m.category === selectedCategory;
+      const matchSearch = m.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        m.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (m.parentLabel && m.parentLabel.toLowerCase().includes(searchQuery.toLowerCase()));
+      return matchCat && matchSearch;
+    });
+  }, [searchQuery, selectedCategory]);
+
   return (
     <div className="space-y-6">
       {/* Tab Header & Action Bar */}
@@ -64,7 +88,7 @@ export const RbacSettingsTab: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Konfigurasi menu dan hak operasi (Lihat, Tambah, Ubah, Hapus) yang dapat diakses oleh masing-masing role.
+            Konfigurasi hak akses menu utama dan sub-menu aplikasi (Bisa Akses atau Terkunci) untuk masing-masing role.
           </p>
         </div>
 
@@ -85,7 +109,7 @@ export const RbacSettingsTab: React.FC = () => {
       {saveSuccess && (
         <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl flex items-center space-x-2 text-xs text-emerald-300 animate-fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>Pengaturan matriks hak akses RBAC berhasil disimpan dan langsung diterapkan ke navigasi.</span>
+          <span>Pengaturan matriks hak akses seluruh menu dan sub-menu berhasil disimpan dan langsung diterapkan ke navigasi.</span>
         </div>
       )}
 
@@ -100,26 +124,56 @@ export const RbacSettingsTab: React.FC = () => {
       <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2">
         <div className="flex items-center space-x-2 text-teal-400 text-xs font-semibold">
           <Info className="w-4 h-4" />
-          <span>Aturan Isolasi Data Penjualan & Penempatan:</span>
+          <span>Aturan Isolasi Data & Hak Operasi:</span>
         </div>
         <ul className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] text-slate-400 pt-1 font-sans">
           <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
             <span className="text-purple-300 font-bold block mb-1">👑 Administrator</span>
-            Akses menyeluruh (Full Access) ke seluruh toko, semua sales, laporan konsolidasi, target omset, dan pengaturan.
+            Akses tak terbatas (Full Unrestricted) ke seluruh menu induk, semua sub-menu, toko, dan data profil.
           </li>
           <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
             <span className="text-blue-300 font-bold block mb-1">👥 Team Leader</span>
-            Memimpin 1 tim sales. Dapat melihat data seluruh anggota timnya, namun terisolasi dari tim sales lain.
+            Dapat diatur secara dinamis per sub-menu (misal: verifikasi klaim benefit, follow-up customer, dan screening pelamar).
           </li>
           <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
             <span className="text-emerald-300 font-bold block mb-1">💼 Sales Lapangan</span>
-            Hanya dapat melihat data penugasan dan absensi diri sendiri pada toko penempatan masing-masing.
+            Hanya diberikan akses pada modul operasional mandiri (klaim reimbursement pribadi, absensi, X2C, dan rekap komisi).
           </li>
         </ul>
       </div>
 
+      {/* Search & Category Filter */}
+      <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <div className="flex flex-wrap gap-1.5">
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              onClick={() => setSelectedCategory(cat.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                selectedCategory === cat.id
+                  ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40 font-bold'
+                  : 'bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative min-w-[240px]">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-500" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari menu / sub-menu..."
+            className="w-full bg-slate-900/90 border border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-teal-500"
+          />
+        </div>
+      </div>
+
       {/* RBAC Table Matrix */}
-      <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden">
+      <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
         {isLoading ? (
           <div className="p-12 flex flex-col items-center justify-center space-y-3 text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin text-teal-400" />
@@ -128,11 +182,11 @@ export const RbacSettingsTab: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-900/80 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
+              <thead className="bg-slate-900/90 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
                 <tr>
-                  <th className="py-3.5 px-5 w-64">Nama Menu Aplikasi</th>
+                  <th className="py-3.5 px-5 w-80">Menu & Sub-Menu Aplikasi</th>
                   {roles.map((r) => (
-                    <th key={r.id} className="py-3.5 px-5 text-center min-w-[200px]">
+                    <th key={r.id} className="py-3.5 px-5 text-center min-w-[170px]">
                       <div className="flex flex-col items-center space-y-1">
                         <span className="font-bold text-white tracking-wider">{r.label}</span>
                         <span className={`text-[9px] px-2 py-0.5 rounded-full font-mono border ${r.color}`}>
@@ -144,16 +198,45 @@ export const RbacSettingsTab: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                {SYSTEM_MENUS.map((menu) => {
+                {filteredMenus.map((menu) => {
+                  const isSub = !!menu.isSubMenu;
+
                   return (
-                    <tr key={menu.id} className="hover:bg-slate-800/30 transition-colors">
-                      {/* Menu Info */}
-                      <td className="py-3.5 px-5">
-                        <div className="font-semibold text-white text-xs">{menu.label}</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">{menu.description}</div>
+                    <tr 
+                      key={menu.id} 
+                      className={`transition-colors ${
+                        isSub ? 'bg-slate-950/40 hover:bg-slate-800/40' : 'bg-slate-900/30 hover:bg-slate-800/50 font-semibold'
+                      }`}
+                    >
+                      {/* Menu / Sub-Menu Info Column */}
+                      <td className={`py-3.5 px-5 ${isSub ? 'pl-8' : ''}`}>
+                        <div className="flex items-center space-x-2">
+                          {isSub && (
+                            <CornerDownRight className="w-3.5 h-3.5 text-teal-400 shrink-0 opacity-70" />
+                          )}
+                          <div className="truncate">
+                            <div className="flex items-center space-x-2">
+                              <span className={`text-xs ${isSub ? 'text-slate-200' : 'text-white font-bold'}`}>
+                                {menu.label}
+                              </span>
+                              {isSub ? (
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-teal-400 border border-slate-700 shrink-0">
+                                  Sub-Menu
+                                </span>
+                              ) : (
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-slate-800/80 text-slate-400 border border-slate-700/60 shrink-0">
+                                  Menu Induk
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
+                              {menu.description}
+                            </div>
+                          </div>
+                        </div>
                       </td>
 
-                      {/* Role Columns */}
+                      {/* Role Columns (4 Operations: View, Create, Edit, Delete) */}
                       {roles.map((role) => {
                         const isSuperAdmin = role.id === 'admin';
                         const perm: MenuPermission = permissions[role.id]?.[menu.id] || {
@@ -164,29 +247,28 @@ export const RbacSettingsTab: React.FC = () => {
                         };
 
                         return (
-                          <td key={role.id} className="py-3.5 px-5 text-center">
+                          <td key={role.id} className="py-3 px-4 text-center">
                             {isSuperAdmin ? (
-                              <div className="inline-flex items-center space-x-1 px-3 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[10px] font-mono">
-                                <Lock className="w-3 h-3 text-purple-400" />
+                              <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-mono">
+                                <Lock className="w-3.5 h-3.5 text-purple-400" />
                                 <span>Full Unrestricted</span>
                               </div>
                             ) : (
-                              <div className="flex items-center justify-center space-x-3 text-[11px]">
-                                {/* View Toggle */}
+                              <div className="flex items-center justify-center">
                                 <label 
-                                  className="flex items-center space-x-1.5 cursor-pointer select-none group"
-                                  title={`Izinkan ${role.label} membuka menu ${menu.label}`}
+                                  className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/90 border border-slate-800 cursor-pointer select-none transition-all group active:scale-95 shadow-xs"
+                                  title={perm.can_view ? `Nonaktifkan akses ${menu.label} untuk ${role.label}` : `Izinkan ${role.label} mengakses ${menu.label}`}
                                 >
                                   <input
                                     type="checkbox"
                                     checked={perm.can_view}
                                     onChange={(e) =>
-                                      updatePermission(role.id, menu.id, 'can_view', e.target.checked)
+                                      toggleMenuAccess(role.id, menu.id, e.target.checked)
                                     }
-                                    className="w-4 h-4 rounded text-teal-500 bg-slate-900 border-slate-700 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-teal-500"
+                                    className="w-4 h-4 rounded text-teal-500 bg-slate-950 border-slate-700 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-teal-500"
                                   />
-                                  <span className={`text-[10px] font-mono ${perm.can_view ? 'text-teal-300 font-bold' : 'text-slate-500'}`}>
-                                    {perm.can_view ? 'Aktif' : 'Terkunci'}
+                                  <span className={`text-xs font-mono font-bold ${perm.can_view ? 'text-teal-300' : 'text-slate-500'}`}>
+                                    {perm.can_view ? 'Bisa Akses' : 'Terkunci'}
                                   </span>
                                 </label>
                               </div>
@@ -205,4 +287,5 @@ export const RbacSettingsTab: React.FC = () => {
     </div>
   );
 };
+
 

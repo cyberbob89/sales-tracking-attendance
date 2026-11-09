@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../services/supabase';
-import { UserProfile, StoreItem, MonthlyOmsetHistory, RolePermissionsMap } from '../types';
+import { UserProfile, StoreItem, MonthlyOmsetHistory, RolePermissionsMap, UmrohCandidate } from '../types';
 import { formatIDR, getMonthName } from '../services/api';
 import { canAccessMenu } from '../services/rbac';
 
@@ -38,6 +38,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [totalTarget, setTotalTarget] = useState(0);
   const [totalOmset, setTotalOmset] = useState(0);
   const [todayAttStatus, setTodayAttStatus] = useState<string | null>(null);
+  const [umrohCandidates, setUmrohCandidates] = useState<UmrohCandidate[]>([]);
 
   // History State
   const [historyList, setHistoryList] = useState<MonthlyOmsetHistory[]>([]);
@@ -273,6 +274,182 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
       } else {
         setTodayAttStatus('Belum Absen');
       }
+
+      // 8. Fetch Umroh Candidates (Tenure >= 6 years 9 months / within 3 months of 7 years)
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, full_name, email, role, joined_at, created_at, avatar_url')
+        .eq('is_active', true);
+
+      // Fetch Umroh benefit type ID & existing claims, including dynamic quota settings
+      const { data: umrohType } = await supabase
+        .from('benefit_types')
+        .select('id, min_tenure_years, max_claims_per_user, is_recurring_tenure')
+        .eq('code', 'UMR-01')
+        .maybeSingle();
+
+      const minTenureYears = umrohType?.min_tenure_years || 7;
+      const maxClaims = umrohType?.max_claims_per_user ?? 1;
+      const isRecurring = !!umrohType?.is_recurring_tenure;
+
+      const claimedMap: Record<string, string> = {};
+      const claimedCountMap: Record<string, number> = {};
+      if (umrohType?.id) {
+        const { data: claims } = await supabase
+          .from('reimbursements')
+          .select('user_id, status')
+          .eq('benefit_type_id', umrohType.id)
+          .neq('status', 'rejected');
+
+        (claims || []).forEach((c: any) => {
+          claimedMap[c.user_id] = c.status;
+          claimedCountMap[c.user_id] = (claimedCountMap[c.user_id] || 0) + 1;
+        });
+      }
+
+      if (profs) {
+        const now = new Date();
+        const candList: UmrohCandidate[] = [];
+
+        profs.forEach((p: any) => {
+          const rawJoin = p.joined_at || p.created_at;
+          if (!rawJoin) return;
+          const joinDate = new Date(rawJoin);
+          if (isNaN(joinDate.getTime())) return;
+
+          const diffMs = Math.max(0, now.getTime() - joinDate.getTime());
+          const totalDays = diffMs / (1000 * 60 * 60 * 24);
+          const tenureYears = Math.floor(totalDays / 365.25);
+          const tenureMonths = Math.floor((totalDays % 365.25) / 30.4375);
+
+          const claimsCount = claimedCountMap[p.id] || 0;
+          const claimStatus = claimedMap[p.id];
+
+          let targetYears = minTenureYears;
+          let targetCycle = 1;
+          let hasClaimed = false;
+          let isEligible = false;
+          let daysRemaining = 0;
+          let progressPct = 0;
+          let statusText = '';
+          let badgeLabel = '';
+          let milestoneDate = new Date(joinDate);
+
+          if (isRecurring) {
+            targetCycle = claimsCount + 1;
+            if (maxClaims > 0 && claimsCount >= maxClaims) {
+              hasClaimed = true;
+              isEligible = false;
+              badgeLabel = `${claimsCount}X TERPAKAI`;
+              statusText = `Sudah Dimanfaatkan (Klaim Maks ${claimsCount}x Selesai)`;
+              progressPct = 100;
+              milestoneDate.setFullYear(milestoneDate.getFullYear() + (claimsCount * minTenureYears));
+            } else {
+              targetYears = targetCycle * minTenureYears;
+              milestoneDate.setFullYear(milestoneDate.getFullYear() + targetYears);
+              const thresholdDate = new Date(milestoneDate);
+              thresholdDate.setMonth(thresholdDate.getMonth() - 3);
+
+              if (now < thresholdDate) {
+                return;
+              }
+
+              isEligible = now >= milestoneDate;
+              daysRemaining = isEligible ? 0 : Math.max(1, Math.ceil((milestoneDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+              const totalCycleMs = Math.max(1, milestoneDate.getTime() - joinDate.getTime());
+              progressPct = Math.min(100, Math.max(0, (diffMs / totalCycleMs) * 100));
+
+              if (isEligible) {
+                badgeLabel = targetCycle > 1 ? `ELIGIBLE (KE-${targetCycle})` : 'ELIGIBLE';
+                statusText = targetCycle > 1
+                  ? `Eligible untuk Siklus Ke-${targetCycle} (${targetYears} Thn)`
+                  : 'Memenuhi Syarat (Eligible Umroh)';
+              } else if (daysRemaining <= 30) {
+                badgeLabel = `${daysRemaining} HARI`;
+                statusText = `${daysRemaining} Hari Menuju Siklus Ke-${targetCycle} (${targetYears} Thn)`;
+              } else {
+                const m = Math.floor(daysRemaining / 30);
+                const d = daysRemaining % 30;
+                badgeLabel = `${daysRemaining} HARI`;
+                statusText = `${m} Bulan ${d > 0 ? `${d} Hari` : ''} Menuju Siklus Ke-${targetCycle} (${targetYears} Thn)`;
+              }
+            }
+          } else {
+            targetYears = minTenureYears;
+            milestoneDate.setFullYear(milestoneDate.getFullYear() + targetYears);
+            const thresholdDate = new Date(milestoneDate);
+            thresholdDate.setMonth(thresholdDate.getMonth() - 3);
+
+            if (now < thresholdDate) {
+              return;
+            }
+
+            isEligible = now >= milestoneDate;
+            daysRemaining = isEligible ? 0 : Math.max(1, Math.ceil((milestoneDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+            const totalRequiredMs = Math.max(1, milestoneDate.getTime() - joinDate.getTime());
+            progressPct = Math.min(100, Math.max(0, (diffMs / totalRequiredMs) * 100));
+
+            if (claimsCount >= maxClaims) {
+              hasClaimed = true;
+              badgeLabel = maxClaims > 1 ? `${claimsCount}/${maxClaims}X TERPAKAI` : '1X TERPAKAI';
+              statusText = claimStatus === 'approved'
+                ? `Sudah Dimanfaatkan (Klaim ${maxClaims > 1 ? `${claimsCount}/${maxClaims}` : '1x'} Selesai)`
+                : 'Pengajuan Klaim Umroh Sedang Diproses';
+            } else if (claimsCount > 0) {
+              hasClaimed = false;
+              badgeLabel = isEligible ? `ELIGIBLE (${claimsCount + 1}/${maxClaims})` : `${daysRemaining} HARI`;
+              statusText = isEligible
+                ? `Memenuhi Syarat (Klaim Ke-${claimsCount + 1} dari ${maxClaims})`
+                : `${daysRemaining} Hari Menuju 7 Tahun`;
+            } else if (isEligible) {
+              hasClaimed = false;
+              badgeLabel = 'ELIGIBLE';
+              statusText = 'Memenuhi Syarat (Eligible Umroh)';
+            } else if (daysRemaining <= 30) {
+              hasClaimed = false;
+              badgeLabel = `${daysRemaining} HARI`;
+              statusText = `${daysRemaining} Hari Lagi Menuju 7 Tahun`;
+            } else {
+              hasClaimed = false;
+              const m = Math.floor(daysRemaining / 30);
+              const d = daysRemaining % 30;
+              badgeLabel = `${daysRemaining} HARI`;
+              statusText = `${m} Bulan ${d > 0 ? `${d} Hari` : ''} Menuju 7 Tahun`;
+            }
+          }
+
+          candList.push({
+            id: p.id,
+            fullName: p.full_name || 'Karyawan',
+            email: p.email || '',
+            role: p.role || 'sales',
+            joinedAt: rawJoin.split('T')[0],
+            avatarUrl: p.avatar_url,
+            tenureYears,
+            tenureMonths,
+            tenureLabel: `${tenureYears} Thn ${tenureMonths} Bln`,
+            sevenYearsDateStr: milestoneDate.toISOString().split('T')[0],
+            daysRemaining,
+            isEligible,
+            progressPct: Math.round(progressPct * 10) / 10,
+            statusText,
+            hasClaimed,
+            claimStatus,
+            claimCount: claimsCount,
+            badgeLabel,
+          });
+        });
+
+        candList.sort((a, b) => {
+          if (a.hasClaimed && !b.hasClaimed) return 1;
+          if (!a.hasClaimed && b.hasClaimed) return -1;
+          if (a.isEligible && !b.isEligible) return -1;
+          if (!a.isEligible && b.isEligible) return 1;
+          return a.daysRemaining - b.daysRemaining;
+        });
+
+        setUmrohCandidates(candList);
+      }
     } catch (err) {
       console.error('Error loading dashboard data:', err);
     } finally {
@@ -499,6 +676,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </TouchableOpacity>
         )}
 
+        {/* Customer & X2C */}
+        {canAccessMenu(permissions, 'customers') && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => onNavigate('customers')}>
+            <View style={[styles.actionIcon, { backgroundColor: '#059669' }]}>
+              <Ionicons name="heart-circle" size={20} color="#fff" />
+            </View>
+            <Text style={styles.actionBtnTitle}>Customer & X2C</Text>
+            <Text style={styles.actionBtnDesc}>Follow Up & WhatsApp</Text>
+          </TouchableOpacity>
+        )}
+
         {/* Manajemen User (Dinamis sesuai RBAC Web Admin) */}
         {canAccessMenu(permissions, 'users') && (
           <TouchableOpacity style={styles.actionBtn} onPress={() => onNavigate('users')}>
@@ -518,6 +706,17 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
             </View>
             <Text style={styles.actionBtnTitle}>Master Toko</Text>
             <Text style={styles.actionBtnDesc}>Cabang & Radius GPS</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Man Power Planning (MPP) & Rekrutmen */}
+        {(canAccessMenu(permissions, 'mpp_jobs') || canAccessMenu(permissions, 'mpp_applicants')) && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => onNavigate('mpp')}>
+            <View style={[styles.actionIcon, { backgroundColor: '#4f46e5' }]}>
+              <Ionicons name="briefcase" size={20} color="#fff" />
+            </View>
+            <Text style={styles.actionBtnTitle}>MPP & Rekrutmen</Text>
+            <Text style={styles.actionBtnDesc}>Lowongan & Pelamar</Text>
           </TouchableOpacity>
         )}
 
@@ -545,6 +744,114 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           <Text style={styles.actionBtnTitle}>History Omset</Text>
           <Text style={styles.actionBtnDesc}>Rekap Bulanan</Text>
         </TouchableOpacity>
+      </View>
+
+      {/* Kandidat Program Umroh 7 Tahun (Kriteria: 7 Thn - 3 Bln) */}
+      <View style={styles.umrohSection}>
+        <View style={styles.umrohHeaderRow}>
+          <View style={styles.umrohTitleCol}>
+            <View style={styles.umrohBadge}>
+              <Ionicons name="sparkles" size={12} color="#f59e0b" />
+              <Text style={styles.umrohBadgeText}>BENEFIT 7 TAHUN</Text>
+            </View>
+            <Text style={styles.umrohSectionTitle}>Kandidat Program Umroh</Text>
+            <Text style={styles.umrohSectionSub}>Karyawan mendekati / mencapai masa kerja 7 tahun</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.umrohActionBtn}
+            onPress={() => onNavigate('benefits')}
+          >
+            <Text style={styles.umrohActionBtnText}>Benefit</Text>
+            <Ionicons name="chevron-forward" size={12} color="#f59e0b" />
+          </TouchableOpacity>
+        </View>
+
+        {umrohCandidates.length === 0 ? (
+          <View style={styles.umrohEmptyCard}>
+            <Ionicons name="time-outline" size={24} color="#64748b" />
+            <Text style={styles.umrohEmptyText}>
+              Belum ada karyawan yang mendekati masa kerja 7 tahun (kriteria: ≥ 6 tahun 9 bulan).
+            </Text>
+          </View>
+        ) : (
+          umrohCandidates.map((c) => (
+            <View 
+              key={c.id} 
+              style={[
+                styles.umrohCard, 
+                c.hasClaimed 
+                  ? styles.umrohCardClaimed 
+                  : c.isEligible 
+                    ? styles.umrohCardEligible 
+                    : styles.umrohCardPending
+              ]}
+            >
+              <View style={styles.umrohCardTop}>
+                <View style={styles.umrohAvatar}>
+                  <Text style={styles.umrohAvatarText}>{c.fullName.slice(0, 2).toUpperCase()}</Text>
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.umrohName}>{c.fullName}</Text>
+                  <Text style={styles.umrohRole}>{c.role.toUpperCase()} • Masuk: {c.joinedAt}</Text>
+                </View>
+                <View style={[
+                  styles.umrohStatusTag, 
+                  c.hasClaimed 
+                    ? styles.umrohTagPurple 
+                    : c.isEligible 
+                      ? styles.umrohTagGreen 
+                      : styles.umrohTagAmber
+                ]}>
+                  <Text style={[
+                    styles.umrohStatusTagText, 
+                    c.hasClaimed 
+                      ? styles.textPurple 
+                      : c.isEligible 
+                        ? styles.textGreen 
+                        : styles.textAmber
+                  ]}>
+                    {c.badgeLabel || (c.hasClaimed ? '1X TERPAKAI' : c.isEligible ? 'ELIGIBLE' : `${c.daysRemaining} HARI`)}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.umrohProgressRow}>
+                <Text style={styles.umrohTenureText}>Masa Kerja: {c.tenureLabel}</Text>
+                <Text style={[styles.umrohPctText, c.hasClaimed && { color: '#c084fc' }]}>{c.progressPct}%</Text>
+              </View>
+
+              <View style={styles.umrohProgressBarBg}>
+                <View 
+                  style={[
+                    styles.umrohProgressBarFill, 
+                    { 
+                      width: `${c.progressPct}%`,
+                      backgroundColor: c.hasClaimed ? '#a855f7' : c.isEligible ? '#10b981' : '#f59e0b'
+                    }
+                  ]} 
+                />
+              </View>
+
+              <View style={styles.umrohDescBox}>
+                <Ionicons 
+                  name={c.hasClaimed ? "ribbon" : c.isEligible ? "checkmark-circle" : "time"} 
+                  size={12} 
+                  color={c.hasClaimed ? "#a855f7" : c.isEligible ? "#10b981" : "#f59e0b"} 
+                />
+                <Text style={[
+                  styles.umrohDescText, 
+                  c.hasClaimed 
+                    ? styles.textPurple 
+                    : c.isEligible 
+                      ? styles.textGreen 
+                      : styles.textAmber
+                ]}>
+                  {c.statusText}
+                </Text>
+              </View>
+            </View>
+          ))
+        )}
       </View>
 
       {/* Store Branch Target List (BULAN BERJALAN) */}
@@ -1239,4 +1546,122 @@ const styles = StyleSheet.create({
     fontSize: 8,
     fontWeight: '800',
   },
+  umrohSection: {
+    marginHorizontal: 16,
+    marginBottom: 20,
+    backgroundColor: '#0f172a',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.3)',
+  },
+  umrohHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  umrohTitleCol: { flex: 1, marginRight: 8 },
+  umrohBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.3)',
+    marginBottom: 4,
+  },
+  umrohBadgeText: { color: '#f59e0b', fontSize: 9, fontWeight: '800' },
+  umrohSectionTitle: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
+  umrohSectionSub: { color: '#94a3b8', fontSize: 11, marginTop: 2 },
+  umrohActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.4)',
+  },
+  umrohActionBtnText: { color: '#f59e0b', fontSize: 11, fontWeight: '700' },
+  umrohEmptyCard: {
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1e293b',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  umrohEmptyText: { color: '#94a3b8', fontSize: 11, textAlign: 'center', marginTop: 6 },
+  umrohCard: {
+    backgroundColor: '#1e293b',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+  },
+  umrohCardEligible: { borderColor: 'rgba(16, 185, 129, 0.4)' },
+  umrohCardPending: { borderColor: 'rgba(245, 158, 11, 0.3)' },
+  umrohCardClaimed: { borderColor: 'rgba(168, 85, 247, 0.4)' },
+  umrohCardTop: { flexDirection: 'row', alignItems: 'center' },
+  umrohAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#334155',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#475569',
+  },
+  umrohAvatarText: { color: '#2dd4bf', fontSize: 11, fontWeight: '800' },
+  umrohName: { color: '#ffffff', fontSize: 12, fontWeight: '700' },
+  umrohRole: { color: '#94a3b8', fontSize: 10, marginTop: 1 },
+  umrohStatusTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  umrohTagGreen: { backgroundColor: 'rgba(16, 185, 129, 0.15)', borderColor: '#10b981' },
+  umrohTagAmber: { backgroundColor: 'rgba(245, 158, 11, 0.15)', borderColor: '#f59e0b' },
+  umrohTagPurple: { backgroundColor: 'rgba(168, 85, 247, 0.15)', borderColor: '#a855f7' },
+  umrohStatusTagText: { fontSize: 9, fontWeight: '800' },
+  textGreen: { color: '#10b981' },
+  textAmber: { color: '#f59e0b' },
+  textPurple: { color: '#c084fc' },
+  umrohProgressRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  umrohTenureText: { color: '#cbd5e1', fontSize: 10, fontWeight: '600' },
+  umrohPctText: { color: '#2dd4bf', fontSize: 10, fontWeight: '700' },
+  umrohProgressBarBg: {
+    height: 5,
+    backgroundColor: '#334155',
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  umrohProgressBarFill: { height: 5, borderRadius: 3 },
+  umrohDescBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 8,
+    backgroundColor: '#0f172a',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  umrohDescText: { fontSize: 10, fontWeight: '600', flex: 1 },
 });

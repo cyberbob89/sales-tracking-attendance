@@ -398,12 +398,12 @@ export const PlacementList: React.FC = () => {
                           {staff.assignedStores.map(st => (
                             <div 
                               key={st.id} 
-                              className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 flex items-start space-x-2 text-xs"
+                              className="store-assigned-card"
                             >
                               <Store className="w-3.5 h-3.5 text-teal-400 mt-0.5 shrink-0" />
-                              <div className="truncate">
-                                <span className="font-semibold text-white block truncate">{st.store_name}</span>
-                                <span className="text-[10px] font-mono text-slate-400 block">{st.store_code} • {st.address}</span>
+                              <div className="truncate flex-1 min-w-0">
+                                <span className="store-card-name truncate">{st.store_name}</span>
+                                <span className="store-card-address">{st.store_code} • {st.address}</span>
                               </div>
                             </div>
                           ))}
@@ -514,21 +514,15 @@ export const PlacementList: React.FC = () => {
                   <div
                     key={st.id}
                     onClick={() => toggleStoreInModal(st.id)}
-                    className={`p-3 rounded-xl border text-xs cursor-pointer transition-all flex items-start space-x-3 ${
-                      isSelected 
-                        ? 'bg-emerald-950/40 border-emerald-500/60 text-white shadow-sm' 
-                        : 'bg-slate-900/60 border-slate-800 text-slate-300 hover:border-slate-700'
-                    }`}
+                    className={`store-select-card ${isSelected ? 'is-selected' : ''}`}
                   >
-                    <div className={`w-4 h-4 rounded mt-0.5 flex items-center justify-center border shrink-0 ${
-                      isSelected ? 'bg-emerald-500 border-emerald-400 text-white' : 'border-slate-700 bg-slate-900'
-                    }`}>
+                    <div className="store-card-checkbox">
                       {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                     </div>
-                    <div className="truncate">
-                      <span className="text-[10px] font-mono text-emerald-400 font-semibold block">{st.store_code}</span>
-                      <span className="font-semibold text-white block truncate">{st.store_name}</span>
-                      <span className="text-[10px] text-slate-400 block truncate">{st.address}</span>
+                    <div className="truncate flex-1 min-w-0">
+                      <span className="store-card-code">{st.store_code}</span>
+                      <span className="store-card-name truncate">{st.store_name}</span>
+                      <span className="store-card-address truncate">{st.address}</span>
                     </div>
                   </div>
                 );

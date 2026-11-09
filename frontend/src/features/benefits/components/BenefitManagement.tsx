@@ -21,10 +21,12 @@ import {
   DollarSign, 
   ShieldCheck, 
   Info,
-  Calendar
+  Calendar,
+  Sparkles
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { useAuthStore } from '../../auth/store/useAuthStore';
+import { useRbacStore } from '../../settings/store/useRbacStore';
 import { resolveHierarchyApprover, createNotification } from '../../notifications/services/approval';
 
 export interface BenefitType {
@@ -33,9 +35,12 @@ export interface BenefitType {
   name: string;
   description: string | null;
   max_amount: number;
-  period_type: 'monthly' | 'yearly' | 'per_claim';
+  period_type: 'monthly' | 'yearly' | 'per_claim' | 'once';
   allowed_roles: string[];
   is_active: boolean;
+  min_tenure_years?: number;
+  max_claims_per_user?: number;
+  is_recurring_tenure?: boolean;
 }
 
 export interface ReimbursementClaim {
@@ -68,11 +73,38 @@ export interface ReimbursementClaim {
   };
 }
 
-export const BenefitManagement: React.FC = () => {
+interface BenefitManagementProps {
+  activeTab?: 'my_claims' | 'inbox' | 'catalog';
+  onTabChange?: (tab: 'my_claims' | 'inbox' | 'catalog') => void;
+}
+
+export const BenefitManagement: React.FC<BenefitManagementProps> = ({
+  activeTab: propTab,
+  onTabChange
+}) => {
   const { user } = useAuthStore();
+  const { hasMenuAccess } = useRbacStore();
   const isApproverRole = user?.role === 'admin' || user?.role === 'team_leader';
 
-  const [activeTab, setActiveTab] = useState<'my_claims' | 'inbox' | 'catalog'>('my_claims');
+  const canClaims = hasMenuAccess(user?.role, 'benefit_claims');
+  const canInbox = hasMenuAccess(user?.role, 'benefit_inbox') && isApproverRole;
+  const canCatalog = hasMenuAccess(user?.role, 'benefit_catalog');
+
+  const defaultTab: 'my_claims' | 'inbox' | 'catalog' = canClaims ? 'my_claims' : (canInbox ? 'inbox' : 'catalog');
+  const [internalTab, setInternalTab] = useState<'my_claims' | 'inbox' | 'catalog'>(defaultTab);
+
+  const activeTab = useMemo(() => {
+    const candidate = propTab || internalTab;
+    if (candidate === 'my_claims' && canClaims) return 'my_claims';
+    if (candidate === 'inbox' && canInbox) return 'inbox';
+    if (candidate === 'catalog' && canCatalog) return 'catalog';
+    return defaultTab;
+  }, [propTab, internalTab, canClaims, canInbox, canCatalog, defaultTab]);
+
+  const setActiveTab = (tab: 'my_claims' | 'inbox' | 'catalog') => {
+    setInternalTab(tab);
+    if (onTabChange) onTabChange(tab);
+  };
   const [benefitTypes, setBenefitTypes] = useState<BenefitType[]>([]);
   const [claims, setClaims] = useState<ReimbursementClaim[]>([]);
   const [teamMemberIds, setTeamMemberIds] = useState<string[]>([]);
@@ -242,6 +274,74 @@ export const BenefitManagement: React.FC = () => {
     if (!description.trim()) {
       setErrorMessage('Keterangan pengeluaran reimbursement wajib diisi.');
       return;
+    }
+
+    // Validasi syarat masa kerja minimal jika benefit mensyaratkan (misal: Program Umroh 7 Tahun)
+    const selectedBenefit = benefitTypes.find(b => b.id === selectedBenefitId);
+    if (!selectedBenefit) {
+      setErrorMessage('Silakan pilih jenis benefit yang valid.');
+      return;
+    }
+
+    if (selectedBenefit.min_tenure_years && selectedBenefit.min_tenure_years > 0) {
+      const joinStr = user.joined_at || user.created_at;
+      if (joinStr) {
+        const joinDate = new Date(joinStr);
+        const now = new Date();
+        const diffMs = now.getTime() - joinDate.getTime();
+        const tenureYears = diffMs / (1000 * 60 * 60 * 24 * 365.25);
+        if (tenureYears < selectedBenefit.min_tenure_years) {
+          const years = Math.floor(tenureYears);
+          const months = Math.floor((tenureYears - years) * 12);
+          setErrorMessage(`Pengajuan ${selectedBenefit.name} memerlukan masa kerja minimal ${selectedBenefit.min_tenure_years} tahun. Masa kerja Anda saat ini baru ${years} tahun ${months} bulan.`);
+          return;
+        }
+      }
+    }
+
+    // Validasi pembatasan kuota dinamis & siklus kelipatan masa kerja
+    const maxClaims = selectedBenefit?.max_claims_per_user ?? (selectedBenefit?.period_type === 'once' ? 1 : 0);
+    const isRecurring = !!selectedBenefit?.is_recurring_tenure;
+    const minTenure = selectedBenefit?.min_tenure_years || 0;
+
+    if (maxClaims > 0 || isRecurring || selectedBenefit?.period_type === 'once' || selectedBenefit?.code === 'UMR-01') {
+      const { data: existingClaims } = await supabase
+        .from('reimbursements')
+        .select('id, status, claim_date')
+        .eq('user_id', user.id)
+        .eq('benefit_type_id', selectedBenefit.id)
+        .neq('status', 'rejected');
+
+      const claimCount = existingClaims ? existingClaims.length : 0;
+
+      // Hitung kuota yang diperoleh berdasarkan masa kerja jika isRecurring
+      let allowedQuota = maxClaims > 0 ? maxClaims : 1;
+      let nextCycleTenureYears = minTenure;
+
+      if (isRecurring && minTenure > 0) {
+        let tenureYears = 0;
+        const rawJoin = user.joined_at || user.created_at;
+        if (rawJoin) {
+          const joinTime = new Date(rawJoin).getTime();
+          tenureYears = Math.max(0, (Date.now() - joinTime) / (1000 * 60 * 60 * 24 * 365.25));
+        }
+        const cyclesEarned = Math.floor(tenureYears / minTenure);
+        allowedQuota = maxClaims > 0 ? Math.min(cyclesEarned, maxClaims) : cyclesEarned;
+        nextCycleTenureYears = (claimCount + 1) * minTenure;
+      }
+
+      if (claimCount >= allowedQuota) {
+        if (isRecurring && minTenure > 0) {
+          setErrorMessage(
+            `Benefit "${selectedBenefit.name}" memiliki siklus perulangan setiap kelipatan ${minTenure} tahun. Anda telah mengajukan ${claimCount} kali. Kuota berikutnya akan terbuka setelah masa kerja mencapai ${nextCycleTenureYears} tahun.`
+          );
+        } else {
+          setErrorMessage(
+            `Benefit "${selectedBenefit.name}" dibatasi maksimal ${allowedQuota} kali per karyawan. Anda sudah mengajukan ${claimCount} kali (Status: Tercatat aktif / disetujui).`
+          );
+        }
+        return;
+      }
     }
 
     try {
@@ -472,22 +572,24 @@ export const BenefitManagement: React.FC = () => {
 
       {/* Sub-menu Tabs */}
       <div className="glass-panel p-1.5 rounded-2xl border border-slate-800 flex flex-wrap gap-1.5">
-        <button
-          onClick={() => setActiveTab('my_claims')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-            activeTab === 'my_claims'
-              ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-          }`}
-        >
-          <Receipt className="w-4 h-4" />
-          <span>Reimbursement Saya</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-black/20 text-inherit">
-            {myClaimsList.length}
-          </span>
-        </button>
+        {canClaims && (
+          <button
+            onClick={() => setActiveTab('my_claims')}
+            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === 'my_claims'
+                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <Receipt className="w-4 h-4" />
+            <span>Reimbursement Saya</span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-black/20 text-inherit">
+              {myClaimsList.length}
+            </span>
+          </button>
+        )}
 
-        {isApproverRole && (
+        {canInbox && (
           <button
             onClick={() => setActiveTab('inbox')}
             className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
@@ -506,20 +608,22 @@ export const BenefitManagement: React.FC = () => {
           </button>
         )}
 
-        <button
-          onClick={() => setActiveTab('catalog')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-            activeTab === 'catalog'
-              ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
-              : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-          }`}
-        >
-          <Gift className="w-4 h-4" />
-          <span>Katalog Program Benefit</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-black/20 text-inherit">
-            {eligibleBenefits.length} Tersedia
-          </span>
-        </button>
+        {canCatalog && (
+          <button
+            onClick={() => setActiveTab('catalog')}
+            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              activeTab === 'catalog'
+                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <Gift className="w-4 h-4" />
+            <span>Katalog Program Benefit</span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-black/20 text-inherit">
+              {eligibleBenefits.length} Tersedia
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Summary KPI Cards for 'my_claims' */}
@@ -881,6 +985,38 @@ export const BenefitManagement: React.FC = () => {
                     ℹ️ {selectedBenefitObj.description}
                   </p>
                 )}
+                {selectedBenefitObj && selectedBenefitObj.min_tenure_years && selectedBenefitObj.min_tenure_years > 0 ? (
+                  <div className="mt-2 p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start space-x-2 text-[11px] text-amber-300">
+                    <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold block text-amber-200">
+                        Syarat Khusus: Masa Kerja Minimal {selectedBenefitObj.min_tenure_years} Tahun
+                      </span>
+                      <span>
+                        Karyawan yang berhak mengajukan benefit ini harus telah bekerja minimal {selectedBenefitObj.min_tenure_years} tahun berturut-turut.
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
+                {selectedBenefitObj && (selectedBenefitObj.period_type === 'once' || selectedBenefitObj.max_claims_per_user || selectedBenefitObj.is_recurring_tenure || selectedBenefitObj.code === 'UMR-01') ? (
+                  <div className="mt-2 p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-start space-x-2 text-[11px] text-purple-300">
+                    <Sparkles className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+                    <div>
+                      <span className="font-bold block text-purple-200">
+                        {selectedBenefitObj.is_recurring_tenure 
+                          ? `Siklus Perulangan: Setiap ${selectedBenefitObj.min_tenure_years || 7} Tahun Sekali`
+                          : (selectedBenefitObj.max_claims_per_user || 1) === 1
+                            ? 'Batasan Kuota: 1 Kali per Karyawan (Seumur Hidup)'
+                            : `Batasan Kuota: Maksimal ${selectedBenefitObj.max_claims_per_user} Kali per Karyawan`}
+                      </span>
+                      <span>
+                        {selectedBenefitObj.is_recurring_tenure
+                          ? `Karyawan mendapatkan kuota klaim baru setiap kelipatan ${selectedBenefitObj.min_tenure_years || 7} tahun masa kerja (Thn ke-${selectedBenefitObj.min_tenure_years || 7}, ${2 * (selectedBenefitObj.min_tenure_years || 7)}, dst).`
+                          : `Benefit ini dibatasi maksimal ${selectedBenefitObj.max_claims_per_user || 1} kali klaim per karyawan sesuai kebijakan perusahaan.`}
+                      </span>
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

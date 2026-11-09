@@ -19,6 +19,7 @@ type RouterParams struct {
 	TxHandler       *handler.TransactionHandler
 	DashHandler     *handler.DashboardHandler
 	AdminHandler    *handler.AdminHandler
+	VoipHandler     *handler.VoipHandler
 }
 
 func SetupRouter(p RouterParams) *gin.Engine {
@@ -56,6 +57,18 @@ func SetupRouter(p RouterParams) *gin.Engine {
 	{
 		// Public Configurations (IT helpdesk contacts, holidays)
 		api.GET("/config/public", p.AdminHandler.GetPublicConfigs)
+
+		// VoIP Calling Endpoints (Direct Backend Calling Process to 147.139.176.214)
+		if p.VoipHandler != nil {
+			voipGroup := api.Group("/voip")
+			{
+				voipGroup.GET("/server-status", p.VoipHandler.GetServerStatus)
+				voipGroup.POST("/call", p.VoipHandler.InitiateCall)
+				voipGroup.GET("/call/:call_id", p.VoipHandler.GetCallStatus)
+				voipGroup.POST("/hangup", p.VoipHandler.HangupCall)
+				voipGroup.POST("/dtmf", p.VoipHandler.SendDTMF)
+			}
+		}
 
 		// Authenticated Routes
 		authGroup := api.Group("")

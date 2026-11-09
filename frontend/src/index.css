@@ -446,3 +446,243 @@ html.light .bg-slate-950\/85 {
   backdrop-filter: blur(8px);
 }
 
+/* =========================================================================
+   Store Selection Cards (Multi-Select in Modals & Forms) - All Themes
+   ========================================================================= */
+
+/* Default / Dark Themes */
+.store-select-card {
+  background-color: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  border-radius: 0.75rem;
+  padding: 0.625rem;
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  color: #f1f5f9;
+}
+
+.store-select-card:hover {
+  background-color: rgba(30, 41, 59, 0.9);
+  border-color: rgba(100, 116, 139, 0.7);
+}
+
+.store-select-card .store-card-checkbox {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.25rem;
+  margin-top: 0.125rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(100, 116, 139, 0.8);
+  background-color: rgba(15, 23, 42, 0.9);
+  flex-shrink: 0;
+  color: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.store-select-card .store-card-code {
+  font-size: 0.625rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #34d399; /* Bright Emerald 400 */
+  font-weight: 700;
+  display: block;
+  letter-spacing: 0.025em;
+}
+
+.store-select-card .store-card-name {
+  font-weight: 600;
+  display: block;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.store-select-card .store-card-address {
+  font-size: 0.625rem;
+  color: #94a3b8; /* Crisp light slate */
+  display: block;
+  margin-top: 0.125rem;
+  line-height: 1.25;
+}
+
+/* Selected State in Dark Themes */
+.store-select-card.is-selected {
+  background-color: rgba(6, 78, 59, 0.4) !important;
+  border-color: rgba(52, 211, 153, 0.9) !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.2) !important;
+}
+
+.store-select-card.is-selected .store-card-checkbox {
+  background-color: #10b981 !important;
+  border-color: #34d399 !important;
+  color: #ffffff !important;
+}
+
+.store-select-card.is-selected .store-card-code {
+  color: #6ee7b7 !important;
+}
+
+.store-select-card.is-selected .store-card-name {
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+.store-select-card.is-selected .store-card-address {
+  color: #a7f3d0 !important;
+}
+
+/* =========================================================================
+   Light Mode Overrides (html.light) - Ultra Crisp Contrast & Legibility
+   Applies to all light themes (Light, Emerald, Cupcake, Bumblebee, etc.)
+   ========================================================================= */
+
+html.light .store-select-card {
+  background-color: #ffffff !important;
+  border: 1.5px solid rgba(203, 213, 225, 0.9) !important; /* Slate 300 border */
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+  color: #0f172a !important;
+}
+
+html.light .store-select-card:hover {
+  background-color: #f8fafc !important;
+  border-color: #059669 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+}
+
+html.light .store-select-card .store-card-checkbox {
+  background-color: #ffffff !important;
+  border: 1.5px solid #94a3b8 !important;
+  color: #ffffff !important;
+}
+
+html.light .store-select-card .store-card-code {
+  color: #047857 !important; /* Emerald 700 - rich deep green */
+  font-weight: 800 !important;
+}
+
+html.light .store-select-card .store-card-name {
+  color: #0f172a !important; /* Rich charcoal black - 100% visible */
+  font-weight: 700 !important;
+}
+
+html.light .store-select-card .store-card-address {
+  color: #475569 !important; /* Slate 600 - sharp, accessible body copy */
+}
+
+/* Selected State in Light Mode */
+html.light .store-select-card.is-selected {
+  background-color: #ecfdf5 !important; /* Emerald 50 - pristine soft emerald */
+  border: 2px solid #059669 !important; /* Emerald 600 - bold green outline */
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.18) !important;
+}
+
+html.light .store-select-card.is-selected .store-card-checkbox {
+  background-color: #059669 !important;
+  border-color: #047857 !important;
+  color: #ffffff !important;
+}
+
+html.light .store-select-card.is-selected .store-card-code {
+  color: #065f46 !important; /* Emerald 800 */
+}
+
+html.light .store-select-card.is-selected .store-card-name {
+  color: #064e3b !important; /* Deep emerald green */
+  font-weight: 800 !important;
+}
+
+html.light .store-select-card.is-selected .store-card-address {
+  color: #047857 !important; /* Emerald 700 */
+}
+
+/* Assigned Store Card (Dossier & Profile Views) */
+.store-assigned-card {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background-color: rgba(2, 6, 23, 0.7);
+  border: 1px solid rgba(51, 65, 85, 0.7);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.store-assigned-card .store-card-code {
+  font-size: 0.625rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: #34d399;
+  font-weight: 700;
+}
+
+.store-assigned-card .store-card-name {
+  font-size: 0.75rem;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.store-assigned-card .store-card-address {
+  font-size: 0.625rem;
+  color: #94a3b8;
+}
+
+html.light .store-assigned-card {
+  background-color: #ffffff !important;
+  border: 1px solid rgba(203, 213, 225, 0.9) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+
+html.light .store-assigned-card .store-card-code {
+  color: #047857 !important;
+}
+
+html.light .store-assigned-card .store-card-name {
+  color: #0f172a !important;
+  font-weight: 700 !important;
+}
+
+html.light .store-assigned-card .store-card-address {
+  color: #475569 !important;
+}
+
+/* =========================================================================
+   Light Mode General Overrides for ALL Dark Containers & Opacity Variants
+   Prevents dark/black box rendering in any light theme
+   ========================================================================= */
+
+html.light div[class*="bg-slate-950"],
+html.light div[class*="bg-slate-900"],
+html.light div[class*="bg-teal-950"],
+html.light div[class*="bg-emerald-950"],
+html.light div[class*="bg-amber-950"],
+html.light .bg-slate-950\/60,
+html.light .bg-slate-950\/70,
+html.light .bg-slate-950\/80,
+html.light .bg-slate-950\/90,
+html.light .bg-slate-900\/40,
+html.light .bg-slate-900\/60,
+html.light .bg-slate-900\/70,
+html.light .bg-slate-900\/80,
+html.light .bg-slate-900\/90,
+html.light .bg-teal-950\/40,
+html.light .bg-teal-950\/60,
+html.light .bg-emerald-950\/40,
+html.light .bg-emerald-950\/60,
+html.light .bg-amber-950\/70 {
+  background-color: #ffffff !important;
+  border-color: rgba(203, 213, 225, 0.8) !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+/* Ensure child text elements inside light containers have high contrast */
+html.light div[class*="bg-slate-950"] span,
+html.light div[class*="bg-slate-900"] span,
+html.light .bg-slate-950\/60 span,
+html.light .bg-slate-950\/70 span,
+html.light .bg-slate-900\/60 span {
+  color: inherit;
+}
+

@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Settings, 
   ShieldCheck, 
   Users, 
   Sparkles, 
-  Sliders,
-  Tag,
-  Gift
+  Sliders, 
+  Tag, 
+  Gift 
 } from 'lucide-react';
+import { useAuthStore } from '../../auth/store/useAuthStore';
+import { useRbacStore } from '../store/useRbacStore';
 import { RbacSettingsTab } from './RbacSettingsTab';
 import { TeamManagementTab } from './TeamManagementTab';
 import { BrandManagementTab } from './BrandManagementTab';
@@ -15,62 +17,74 @@ import { BenefitSettingsTab } from './BenefitSettingsTab';
 import { ConfigManagement } from '../../config/components/ConfigManagement';
 import { ThemePickerView } from '../../theme/components/ThemePickerView';
 
-export const SettingsView: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'rbac' | 'teams' | 'brands' | 'benefits' | 'config' | 'theme'>('rbac');
+export type SettingsTabId = 'rbac' | 'teams' | 'brands' | 'benefits' | 'config' | 'theme';
 
-  const tabs = [
-    { id: 'rbac' as const, label: 'Hak Akses & Role (RBAC)', icon: ShieldCheck, badge: 'Akses Menu' },
-    { id: 'teams' as const, label: 'Manajemen Tim & Anggota', icon: Users, badge: 'Team Leader' },
-    { id: 'brands' as const, label: 'Pengaturan Brand', icon: Tag, badge: 'Master Data' },
-    { id: 'benefits' as const, label: 'Pengaturan Benefit & Plafon', icon: Gift, badge: 'Plafon & Role' },
-    { id: 'config' as const, label: 'Master Config & Cut-Off', icon: Sliders, badge: 'FR-17' },
-    { id: 'theme' as const, label: 'Mode & Gaya Tampilan', icon: Sparkles, badge: '35 Tema' },
+interface SettingsViewProps {
+  activeTab?: SettingsTabId;
+  onTabChange?: (tab: SettingsTabId) => void;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({
+  activeTab: propTab,
+  onTabChange
+}) => {
+  const { user } = useAuthStore();
+  const { hasMenuAccess } = useRbacStore();
+
+  const allTabs = [
+    { id: 'rbac' as const, label: 'Hak Akses & Role (RBAC)', icon: ShieldCheck, badge: 'Akses Menu', rbacId: 'settings_rbac' },
+    { id: 'teams' as const, label: 'Manajemen Tim & Anggota', icon: Users, badge: 'Team Leader', rbacId: 'settings_teams' },
+    { id: 'brands' as const, label: 'Pengaturan Brand', icon: Tag, badge: 'Master Data', rbacId: 'settings_brands' },
+    { id: 'benefits' as const, label: 'Pengaturan Benefit & Plafon', icon: Gift, badge: 'Plafon & Role', rbacId: 'settings_benefits' },
+    { id: 'config' as const, label: 'Master Config & Cut-Off', icon: Sliders, badge: 'FR-17', rbacId: 'settings_config' },
+    { id: 'theme' as const, label: 'Mode & Gaya Tampilan', icon: Sparkles, badge: '35 Tema', rbacId: 'settings_theme' },
   ];
+
+  const visibleTabs = useMemo(() => {
+    return allTabs.filter(t => hasMenuAccess(user?.role, t.rbacId));
+  }, [allTabs, hasMenuAccess, user?.role]);
+
+  const defaultTab: SettingsTabId = visibleTabs.length > 0 ? visibleTabs[0].id : 'theme';
+  const [internalTab, setInternalTab] = useState<SettingsTabId>(defaultTab);
+
+  const activeTab = useMemo(() => {
+    const candidate = propTab || internalTab;
+    if (visibleTabs.some(t => t.id === candidate)) return candidate;
+    return defaultTab;
+  }, [propTab, internalTab, visibleTabs, defaultTab]);
+
+  const setActiveTab = (tab: SettingsTabId) => {
+    setInternalTab(tab);
+    if (onTabChange) onTabChange(tab);
+  };
+
+  const tabs = visibleTabs.length > 0 ? visibleTabs : allTabs;
+  const currentTabObj = tabs.find(t => t.id === activeTab) || tabs[0];
+  const CurrentIcon = currentTabObj.icon;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <div className="flex items-center space-x-2">
-          <div className="w-8 h-8 rounded-xl bg-teal-500/10 flex items-center justify-center text-teal-400">
-            <Settings className="w-4 h-4" />
+      {/* Header with Breadcrumb Indicator */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
+        <div className="flex items-center space-x-3">
+          <div className="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400 shrink-0">
+            <CurrentIcon className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-white">Pengaturan Sistem & Konfigurasi Global</h2>
-            <p className="text-xs text-slate-400">
-              Pusat kendali hak akses RBAC, struktur tim kerja sales, parameter operasional, dan kustomisasi tema visual.
-            </p>
+            <div className="flex items-center space-x-2 text-[11px] text-slate-400 font-mono">
+              <span>Pengaturan Sistem</span>
+              <span>/</span>
+              <span className="text-teal-400 font-bold">{currentTabObj.label}</span>
+            </div>
+            <h2 className="text-lg font-bold text-white mt-0.5">{currentTabObj.label}</h2>
           </div>
         </div>
-      </div>
 
-      {/* Settings Navigation Tabs */}
-      <div className="glass-panel p-1.5 rounded-2xl border border-slate-800 flex flex-wrap gap-1.5">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                isActive
-                  ? 'bg-teal-600 text-white shadow-md shadow-teal-600/20'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{tab.label}</span>
-              {tab.badge && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
-                  isActive ? 'bg-black/20 text-white' : 'bg-slate-800 text-slate-400'
-                }`}>
-                  {tab.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        {currentTabObj.badge && (
+          <span className="self-start sm:self-auto text-xs px-2.5 py-1 rounded-full font-mono bg-teal-500/15 border border-teal-500/30 text-teal-300 font-bold">
+            {currentTabObj.badge}
+          </span>
+        )}
       </div>
 
       {/* Tab Contents */}

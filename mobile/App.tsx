@@ -19,15 +19,17 @@ import { DashboardScreen } from './src/screens/DashboardScreen';
 import { AttendanceScreen } from './src/screens/AttendanceScreen';
 import { LeaveScreen } from './src/screens/LeaveScreen';
 import { BenefitScreen } from './src/screens/BenefitScreen';
+import { CustomerScreen } from './src/screens/CustomerScreen';
 import { SalesConsolidationScreen } from './src/screens/SalesConsolidationScreen';
 import { UserManagementScreen } from './src/screens/UserManagementScreen';
 import { StoreManagementScreen } from './src/screens/StoreManagementScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
+import { MPPScreen } from './src/screens/MPPScreen';
 import { NotificationModal } from './src/components/NotificationModal';
 import { fetchRolePermissions, canAccessMenu, RolePermissionsMap } from './src/services/rbac';
 import { fetchUserNotifications } from './src/services/approval';
 
-type TabType = 'dashboard' | 'sales' | 'attendance' | 'leaves' | 'benefits' | 'users' | 'stores' | 'settings';
+type TabType = 'dashboard' | 'sales' | 'attendance' | 'leaves' | 'benefits' | 'customers' | 'users' | 'stores' | 'mpp' | 'settings';
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -209,6 +211,8 @@ function MainApp() {
         return <LeaveScreen user={user} />;
       case 'benefits':
         return <BenefitScreen user={user} onNavigateHome={() => setActiveTab('dashboard')} />;
+      case 'customers':
+        return <CustomerScreen user={user} onBack={() => setActiveTab('dashboard')} />;
       case 'users':
         return (
           <UserManagementScreen
@@ -225,6 +229,8 @@ function MainApp() {
             permission={userPermissions['stores']}
           />
         );
+      case 'mpp':
+        return <MPPScreen user={user} onBack={() => setActiveTab('dashboard')} />;
       case 'settings':
         return (
           <SettingsScreen
@@ -409,6 +415,23 @@ function MainApp() {
           </TouchableOpacity>
         )}
 
+        {/* Dynamic RBAC: Customer & X2C */}
+        {canAccessMenu(userPermissions, 'customers') && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('customers')}
+          >
+            <Ionicons
+              name={activeTab === 'customers' ? 'heart-circle' : 'heart-circle-outline'}
+              size={20}
+              color={activeTab === 'customers' ? '#10b981' : '#64748b'}
+            />
+            <Text style={[styles.navText, activeTab === 'customers' && styles.navTextActive]}>
+              Customer
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {/* Dynamic RBAC: Manajemen User (Muncul jika can_view users = true) */}
         {canAccessMenu(userPermissions, 'users') && (
           <TouchableOpacity
@@ -439,6 +462,23 @@ function MainApp() {
             />
             <Text style={[styles.navText, activeTab === 'stores' && styles.navTextActive]}>
               Toko
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Dynamic RBAC: Man Power Planning (MPP) */}
+        {(canAccessMenu(userPermissions, 'mpp_jobs') || canAccessMenu(userPermissions, 'mpp_applicants')) && (
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => setActiveTab('mpp')}
+          >
+            <Ionicons
+              name={activeTab === 'mpp' ? 'briefcase' : 'briefcase-outline'}
+              size={20}
+              color={activeTab === 'mpp' ? '#10b981' : '#64748b'}
+            />
+            <Text style={[styles.navText, activeTab === 'mpp' && styles.navTextActive]}>
+              MPP
             </Text>
           </TouchableOpacity>
         )}

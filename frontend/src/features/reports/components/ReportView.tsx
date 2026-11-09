@@ -274,7 +274,7 @@ export const ReportView: React.FC = () => {
   const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({});
   const [loadingItems, setLoadingItems] = useState(false);
   const [itemSearchTerm, setItemSearchTerm] = useState('');
-  const [modalActiveTab, setModalActiveTab] = useState<'sold' | 'catalog'>('sold');
+  const [modalActiveTab, setModalActiveTab] = useState<'all' | 'sold'>('all');
 
   // Global Daily Sales Upload Modal state
   const [showGlobalUploadModal, setShowGlobalUploadModal] = useState(false);
@@ -957,9 +957,9 @@ export const ReportView: React.FC = () => {
     );
   };
 
-  // Filtered variants for modal (Catalog)
+  // Filtered variants for modal (Catalog) - Menampilkan seluruh barang terdaftar
   const filteredVariants = useMemo(() => {
-    return variants.filter(v => {
+    const list = variants.filter(v => {
       const pName = v.products?.name?.toLowerCase() || '';
       const vName = v.variant_name?.toLowerCase() || '';
       const sku = v.sku?.toLowerCase() || '';
@@ -967,7 +967,18 @@ export const ReportView: React.FC = () => {
       const search = itemSearchTerm.toLowerCase();
       return pName.includes(search) || vName.includes(search) || sku.includes(search) || brand.includes(search);
     });
-  }, [variants, itemSearchTerm]);
+
+    // Urutkan: item yang sudah terupdate/terjual (> 0) berada di urutan atas, lalu diikuti seluruh katalog terdaftar (qty 0)
+    return list.slice().sort((a, b) => {
+      const qtyA = itemQuantities[a.id] || 0;
+      const qtyB = itemQuantities[b.id] || 0;
+      if (qtyA > 0 && qtyB === 0) return -1;
+      if (qtyA === 0 && qtyB > 0) return 1;
+      const nameA = `${a.products?.name || ''} ${a.variant_name || ''}`.toLowerCase();
+      const nameB = `${b.products?.name || ''} ${b.variant_name || ''}`.toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
+  }, [variants, itemSearchTerm, itemQuantities]);
 
   // List of variants that have been sold (> 0) on the active modal date
   const soldVariants = useMemo(() => {
@@ -1027,8 +1038,8 @@ export const ReportView: React.FC = () => {
       }
 
       setItemQuantities(initialQtys);
-      // Automatically switch to 'sold' tab if items exist, otherwise catalog tab
-      setModalActiveTab(hasSoldItems ? 'sold' : 'catalog');
+      // Selalu default ke tab 'all' agar seluruh data barang terdaftar tampil saat update manual
+      setModalActiveTab('all');
     } catch (err: any) {
       console.error('Error fetching daily transaction items:', err);
       setErrorMessage('Gagal memuat rincian item tanggal ' + dateStr + ': ' + err.message);
@@ -1249,6 +1260,7 @@ export const ReportView: React.FC = () => {
       }
 
       setItemQuantities(updatedQtys);
+      setModalActiveTab('all');
       setSuccessMessage(
         `Berhasil membaca ${matchCount} item untuk penempatan Toko "${targetEditItem.storeName}" (${targetEditItem.storeCode}) pada tanggal ${activeDate}! Total: ${totalQty} unit (${formatIDR(totalOmset)}). Periksa rincian di bawah dan klik Simpan Hasil Penjualan.`
       );
@@ -2448,8 +2460,21 @@ export const ReportView: React.FC = () => {
               </button>
             </div>
 
-            {/* View Tab Switcher: Rincian Item Terjual vs Katalog Master */}
+            {/* View Tab Switcher: Semua Barang Terdaftar vs Hanya Item Terjual */}
             <div className="flex items-center space-x-2 my-2 border-b border-slate-800 pb-2">
+              <button
+                type="button"
+                onClick={() => setModalActiveTab('all')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer ${
+                  modalActiveTab === 'all'
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5 text-teal-300" />
+                <span>Semua Barang Terdaftar ({variants.length})</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setModalActiveTab('sold')}
@@ -2460,20 +2485,7 @@ export const ReportView: React.FC = () => {
                 }`}
               >
                 <Package className="w-3.5 h-3.5 text-teal-300" />
-                <span>Rincian Item Terjual ({soldVariants.length})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setModalActiveTab('catalog')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer ${
-                  modalActiveTab === 'catalog'
-                    ? 'bg-teal-600 text-white shadow-sm'
-                    : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
-                }`}
-              >
-                <Plus className="w-3.5 h-3.5 text-teal-300" />
-                <span>Katalog Produk (+ Tambah Barang)</span>
+                <span>Hanya Item Terjual ({soldVariants.length})</span>
               </button>
             </div>
 
@@ -2482,7 +2494,7 @@ export const ReportView: React.FC = () => {
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input 
                 type="text"
-                placeholder={modalActiveTab === 'sold' ? "Cari nama barang / SKU di item terjual..." : "Cari di katalog produk (nama barang, brand, kode SKU)..."}
+                placeholder={modalActiveTab === 'sold' ? "Cari nama barang / SKU di item terjual..." : "Cari di seluruh barang terdaftar (nama barang, brand, kode SKU)..."}
                 value={itemSearchTerm}
                 onChange={(e) => setItemSearchTerm(e.target.value)}
                 className="w-full bg-slate-900/90 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500 transition-colors"
@@ -2502,11 +2514,11 @@ export const ReportView: React.FC = () => {
                   <p>Belum ada rincian item barang yang dicatat terjual untuk tanggal <b>{selectedModalDate}</b>.</p>
                   <button
                     type="button"
-                    onClick={() => setModalActiveTab('catalog')}
+                    onClick={() => setModalActiveTab('all')}
                     className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-medium text-xs flex items-center space-x-1.5 transition-all cursor-pointer shadow-sm"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Pilih & Tambah Barang dari Katalog</span>
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Lihat Semua Barang Terdaftar ({variants.length})</span>
                   </button>
                 </div>
               ) : (modalActiveTab === 'sold' ? filteredSoldVariants : filteredVariants).length === 0 ? (
@@ -2523,7 +2535,7 @@ export const ReportView: React.FC = () => {
                       key={item.id}
                       className={`p-3.5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                         qty > 0 
-                          ? 'bg-slate-900/90 border-teal-500/40 shadow-sm shadow-teal-500/5' 
+                          ? 'bg-slate-900/90 border-emerald-500/40 shadow-sm shadow-emerald-500/5' 
                           : 'bg-slate-900/40 border-slate-800/80 hover:border-slate-700'
                       }`}
                     >
@@ -2536,6 +2548,16 @@ export const ReportView: React.FC = () => {
                           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-teal-300 font-semibold border border-teal-500/30">
                             {item.sku}
                           </span>
+                          {qty > 0 ? (
+                            <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center space-x-1">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                              <span>Terupdate: {qty} Unit</span>
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                              0 Unit
+                            </span>
+                          )}
                           <span className="text-xs font-bold text-white">
                             {item.products?.name || 'Produk'}
                           </span>

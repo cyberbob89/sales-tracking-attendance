@@ -22,6 +22,8 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { useAuthStore } from '../../auth/store/useAuthStore';
+import { useRbacStore } from '../../settings/store/useRbacStore';
 import * as XLSX from 'xlsx';
 
 export interface IncentiveSchemeItem {
@@ -48,8 +50,35 @@ export interface SalesIncentiveRow {
   rewardAmount: number;
 }
 
-export const IncentiveManagement: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'summary' | 'schemes'>('summary');
+interface IncentiveManagementProps {
+  activeTab?: 'summary' | 'schemes';
+  onTabChange?: (tab: 'summary' | 'schemes') => void;
+}
+
+export const IncentiveManagement: React.FC<IncentiveManagementProps> = ({
+  activeTab: propTab,
+  onTabChange
+}) => {
+  const { user } = useAuthStore();
+  const { hasMenuAccess } = useRbacStore();
+
+  const canSummary = hasMenuAccess(user?.role, 'incentive_summary');
+  const canSchemes = hasMenuAccess(user?.role, 'incentive_schemes');
+  const defaultTab: 'summary' | 'schemes' = canSummary ? 'summary' : 'schemes';
+
+  const [internalTab, setInternalTab] = useState<'summary' | 'schemes'>(defaultTab);
+
+  const activeTab = useMemo(() => {
+    const candidate = propTab || internalTab;
+    if (candidate === 'summary' && canSummary) return 'summary';
+    if (candidate === 'schemes' && canSchemes) return 'schemes';
+    return defaultTab;
+  }, [propTab, internalTab, canSummary, canSchemes, defaultTab]);
+
+  const setActiveTab = (t: 'summary' | 'schemes') => {
+    setInternalTab(t);
+    if (onTabChange) onTabChange(t);
+  };
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -491,26 +520,30 @@ export const IncentiveManagement: React.FC = () => {
       {/* Navigation Sub-Tabs */}
       <div className="flex items-center justify-between border-b border-slate-800 pb-2">
         <div className="flex space-x-2">
-          <button
-            onClick={() => setActiveTab('summary')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'summary'
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Rekapitulasi Insentif Sales
-          </button>
-          <button
-            onClick={() => setActiveTab('schemes')}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === 'schemes'
-                ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40 shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Master Aturan & Skema Tier ({schemes.length})
-          </button>
+          {canSummary && (
+            <button
+              onClick={() => setActiveTab('summary')}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                activeTab === 'summary'
+                  ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Rekapitulasi Insentif Sales
+            </button>
+          )}
+          {canSchemes && (
+            <button
+              onClick={() => setActiveTab('schemes')}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                activeTab === 'schemes'
+                  ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Master Aturan & Skema Tier ({schemes.length})
+            </button>
+          )}
         </div>
 
         {/* Month & Year Select */}
