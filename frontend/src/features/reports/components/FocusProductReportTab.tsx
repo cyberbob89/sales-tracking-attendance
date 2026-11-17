@@ -148,11 +148,22 @@ export const FocusProductReportTab: React.FC = () => {
           const isTargetReached = isQtyReached && isNominalReached;
 
           let earnedIncentive = 0;
+          let rawIncentive = 0;
+          let isCapped = false;
+
           if (isTargetReached) {
             if (prog.reward_type === 'per_unit') {
-              earnedIncentive = actualQty * Number(prog.reward_amount);
+              rawIncentive = actualQty * Number(prog.reward_amount);
             } else {
-              earnedIncentive = Number(prog.reward_amount);
+              rawIncentive = Number(prog.reward_amount);
+            }
+
+            const maxCap = prog.max_reward_amount ? Number(prog.max_reward_amount) : 0;
+            if (maxCap > 0 && rawIncentive > maxCap) {
+              earnedIncentive = maxCap;
+              isCapped = true;
+            } else {
+              earnedIncentive = rawIncentive;
             }
           }
 
@@ -179,7 +190,10 @@ export const FocusProductReportTab: React.FC = () => {
             is_target_reached: isTargetReached,
             reward_type: prog.reward_type,
             reward_amount: Number(prog.reward_amount),
-            earned_incentive: earnedIncentive
+            max_reward_amount: prog.max_reward_amount ? Number(prog.max_reward_amount) : null,
+            earned_incentive: earnedIncentive,
+            raw_earned_incentive: rawIncentive,
+            is_capped: isCapped
           });
         });
       });
@@ -257,7 +271,10 @@ export const FocusProductReportTab: React.FC = () => {
       'Realisasi Omset (Rp)': item.actual_omset,
       'Status Capaian': item.is_target_reached ? 'TERCAPAI' : 'BELUM TERCAPAI',
       'Skema Reward': item.reward_type === 'per_unit' ? 'Per Unit' : 'Bonus Tetap',
+      'Tarif Reward (Rp)': item.reward_amount,
+      'Plafon Maksimal Insentif (Rp)': item.max_reward_amount ? item.max_reward_amount : 'Tanpa Batas',
       'Nilai Insentif Diperoleh (Rp)': item.earned_incentive,
+      'Status Plafon': item.is_capped ? 'Dibatasi Plafon Maksimal' : 'Normal',
       'Masuk Payroll': item.earned_incentive > 0 ? 'Siap Dicairkan ke Slip' : 'Tidak Ada'
     }));
 
@@ -548,7 +565,19 @@ export const FocusProductReportTab: React.FC = () => {
                             {item.reward_type === 'per_unit'
                               ? `@ Rp ${item.reward_amount.toLocaleString('id-ID')}/unit`
                               : 'Bonus Tetap'}
+                            {Number(item.max_reward_amount) > 0 && !item.is_capped && (
+                              <span className="text-slate-500 ml-1">
+                                (Maks: Rp {Number(item.max_reward_amount).toLocaleString('id-ID')})
+                              </span>
+                            )}
                           </div>
+                          {item.is_capped && (
+                            <div className="mt-1">
+                              <span className="inline-block px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30" title={`Perhitungan awal: Rp ${Number(item.raw_earned_incentive).toLocaleString('id-ID')} (${item.actual_qty} unit × Rp ${item.reward_amount.toLocaleString('id-ID')}) dibatasi plafon maksimal`}>
+                                Plafon Maksimal Tercapai
+                              </span>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <span className="text-slate-500 font-mono text-xs">-</span>

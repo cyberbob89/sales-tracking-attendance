@@ -19,6 +19,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { formatNominalInput, parseNominalInput } from '../../../lib/formatters';
 import { useAuthStore } from '../../auth/store/useAuthStore';
 import { useRbacStore } from '../../settings/store/useRbacStore';
 import { getAchievementColor } from '../../reports/components/ReportView';
@@ -745,12 +746,12 @@ export const TargetManagement: React.FC<TargetManagementProps> = ({
                 <div className="relative">
                   <span className="absolute left-3 top-2 text-xs font-mono text-emerald-400 font-bold">Rp</span>
                   <input 
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     required
-                    min="0"
-                    step="1000000"
-                    value={editTargetNominal}
-                    onChange={(e) => setEditTargetNominal(Number(e.target.value))}
+                    value={editTargetNominal ? formatNominalInput(editTargetNominal) : ''}
+                    onChange={(e) => setEditTargetNominal(parseNominalInput(e.target.value))}
+                    placeholder="Contoh: 50.000.000"
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-3 py-2 text-sm text-emerald-300 font-mono font-bold focus:outline-none focus:border-emerald-500"
                   />
                 </div>

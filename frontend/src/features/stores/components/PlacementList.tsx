@@ -14,7 +14,8 @@ import {
   AlertCircle,
   ArrowRightLeft,
   Filter,
-  Plus
+  Plus,
+  Building2
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { useAuthStore } from '../../auth/store/useAuthStore';
@@ -26,6 +27,13 @@ interface StoreItem {
   store_name: string;
   address: string;
   is_active: boolean;
+  channel_id?: string | null;
+  mall_name?: string | null;
+  retail_channels?: {
+    id: string;
+    channel_code: string;
+    channel_name: string;
+  } | null;
 }
 
 interface SalesStaffItem {
@@ -41,9 +49,11 @@ interface SalesStaffItem {
 export const PlacementList: React.FC = () => {
   const [salesList, setSalesList] = useState<SalesStaffItem[]>([]);
   const [stores, setStores] = useState<StoreItem[]>([]);
+  const [channels, setChannels] = useState<Array<{ id: string; channel_code: string; channel_name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStoreFilter, setSelectedStoreFilter] = useState('ALL');
+  const [selectedChannelFilter, setSelectedChannelFilter] = useState('ALL');
   const [viewMode, setViewMode] = useState<'sales' | 'stores'>('sales');
 
   // Quick edit assignment modal
@@ -58,16 +68,27 @@ export const PlacementList: React.FC = () => {
       setLoading(true);
       setErrorMessage(null);
 
-      // 1. Fetch all active stores
+      // 1. Fetch all active stores with channel
       const { data: storesData, error: sErr } = await supabase
         .from('stores')
-        .select('*')
+        .select(`
+          *,
+          retail_channels:channel_id (id, channel_code, channel_name)
+        `)
         .eq('is_active', true)
         .order('store_code', { ascending: true });
 
       if (sErr) throw sErr;
       const storeList: StoreItem[] = storesData || [];
       setStores(storeList);
+
+      // 1b. Fetch active retail channels
+      const { data: chData } = await supabase
+        .from('retail_channels')
+        .select('id, channel_code, channel_name')
+        .eq('is_active', true)
+        .order('channel_name', { ascending: true });
+      if (chData) setChannels(chData);
 
       // 2. Fetch sales profiles & apply team/sales data scoping
       const currentUser = useAuthStore.getState().user;
@@ -183,10 +204,22 @@ export const PlacementList: React.FC = () => {
 
   // Filtered lists
   const filteredSales = salesList.filter(s => {
-    const matchesSearch = s.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          s.email.toLowerCase().includes(searchTerm.toLowerCase());
+    const term = searchTerm.toLowerCase();
+    const matchesSearch = s.full_name.toLowerCase().includes(term) ||
+                          s.email.toLowerCase().includes(term);
     const matchesStore = selectedStoreFilter === 'ALL' || s.assignedStores.some(st => st.id === selectedStoreFilter);
-    return matchesSearch && matchesStore;
+    const matchesChannel = selectedChannelFilter === 'ALL' || s.assignedStores.some(st => st.channel_id === selectedChannelFilter);
+    return matchesSearch && matchesStore && matchesChannel;
+  });
+
+  const filteredStores = stores.filter(st => {
+    const term = searchTerm.toLowerCase();
+    const matchesSearch = st.store_name.toLowerCase().includes(term) ||
+                          st.store_code.toLowerCase().includes(term) ||
+                          (st.mall_name && st.mall_name.toLowerCase().includes(term));
+    const matchesStore = selectedStoreFilter === 'ALL' || st.id === selectedStoreFilter;
+    const matchesChannel = selectedChannelFilter === 'ALL' || st.channel_id === selectedChannelFilter;
+    return matchesSearch && matchesStore && matchesChannel;
   });
 
   // Calculate statistics
@@ -308,7 +341,7 @@ export const PlacementList: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 max-w-lg justify-end">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 max-w-xl justify-end">
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
             <input 
@@ -318,6 +351,19 @@ export const PlacementList: React.FC = () => {
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
             />
+          </div>
+
+          <div className="relative">
+            <select
+              value={selectedChannelFilter}
+              onChange={(e) => setSelectedChannelFilter(e.target.value)}
+              className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+            >
+              <option value="ALL">Semua Channel Retail</option>
+              {channels.map(ch => (
+                <option key={ch.id} value={ch.id}>{ch.channel_name}</option>
+              ))}
+            </select>
           </div>
 
           <div className="relative">
@@ -334,6 +380,52 @@ export const PlacementList: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Quick Filter Channel Pills */}
+      {channels.length > 0 && (
+        <div className="flex items-center space-x-2 overflow-x-auto pb-1 text-xs scrollbar-none">
+          <span className="text-slate-400 font-medium text-[11px] shrink-0 mr-1">Filter Channel:</span>
+          <button
+            type="button"
+            onClick={() => setSelectedChannelFilter('ALL')}
+            className={`px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1.5 ${
+              selectedChannelFilter === 'ALL'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                : 'bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800'
+            }`}
+          >
+            <span>Semua Channel</span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-950/40 text-slate-300 font-mono">
+              {viewMode === 'sales' ? salesList.length : stores.length}
+            </span>
+          </button>
+          {channels.map((ch) => {
+            const count = viewMode === 'sales'
+              ? salesList.filter(s => s.assignedStores.some(st => st.channel_id === ch.id)).length
+              : stores.filter(st => st.channel_id === ch.id).length;
+            const isSelected = selectedChannelFilter === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                onClick={() => setSelectedChannelFilter(ch.id)}
+                className={`px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1.5 ${
+                  isSelected
+                    ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                    : 'bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800'
+                }`}
+              >
+                <span>{ch.channel_name}</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                  isSelected ? 'bg-teal-900 text-teal-200' : 'bg-slate-950/60 text-slate-400'
+                }`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Main Content View */}
       {loading ? (
@@ -403,7 +495,10 @@ export const PlacementList: React.FC = () => {
                               <Store className="w-3.5 h-3.5 text-teal-400 mt-0.5 shrink-0" />
                               <div className="truncate flex-1 min-w-0">
                                 <span className="store-card-name truncate">{st.store_name}</span>
-                                <span className="store-card-address">{st.store_code} • {st.address}</span>
+                                <span className="store-card-address">
+                                  {st.retail_channels?.channel_name ? `[${st.retail_channels.channel_name}] ` : ''}
+                                  {st.store_code} • {st.address}
+                                </span>
                               </div>
                             </div>
                           ))}
@@ -430,7 +525,12 @@ export const PlacementList: React.FC = () => {
       ) : (
         /* View 2: List Grouped by Store Branch */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {stores.map(store => {
+          {filteredStores.length === 0 ? (
+            <div className="col-span-full glass-panel p-8 text-center text-slate-500 text-xs">
+              Tidak ada toko cabang yang sesuai dengan filter channel atau toko yang dipilih.
+            </div>
+          ) : (
+            filteredStores.map(store => {
             const assignedStaff = salesList.filter(s => s.assignedStores.some(st => st.id === store.id));
             return (
               <div 
@@ -440,10 +540,22 @@ export const PlacementList: React.FC = () => {
                 <div className="space-y-3">
                   <div className="flex items-start justify-between">
                     <div>
-                      <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-800 text-teal-300 border border-teal-500/30">
-                        {store.store_code}
-                      </span>
+                      <div className="flex items-center space-x-1.5 flex-wrap gap-y-1">
+                        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-800 text-teal-300 border border-teal-500/30">
+                          {store.store_code}
+                        </span>
+                        {store.retail_channels?.channel_name && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                            {store.retail_channels.channel_name}
+                          </span>
+                        )}
+                      </div>
                       <h4 className="text-sm font-bold text-white mt-1.5">{store.store_name}</h4>
+                      {store.mall_name && (
+                        <span className="text-[11px] text-teal-400 font-medium block mt-0.5">
+                          Mall: {store.mall_name}
+                        </span>
+                      )}
                     </div>
                     <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded-full">
                       {assignedStaff.length} Staf
@@ -485,7 +597,8 @@ export const PlacementList: React.FC = () => {
                 </div>
               </div>
             );
-          })}
+          })
+        )}
         </div>
       )}
 

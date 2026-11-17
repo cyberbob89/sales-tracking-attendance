@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Image,
   StatusBar as RNStatusBar,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -26,6 +27,13 @@ import { StoreManagementScreen } from './src/screens/StoreManagementScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { MPPScreen } from './src/screens/MPPScreen';
 import { NotificationModal } from './src/components/NotificationModal';
+import {
+  UserProfileMenuModal,
+  AvailabilityStatus,
+  STATUS_CONFIG,
+} from './src/components/UserProfileMenuModal';
+import { UserProfileDetailModal } from './src/components/UserProfileDetailModal';
+import { supabase } from './src/services/supabase';
 import { fetchRolePermissions, canAccessMenu, RolePermissionsMap } from './src/services/rbac';
 import { fetchUserNotifications } from './src/services/approval';
 
@@ -81,6 +89,9 @@ function MainApp() {
   const [userPermissions, setUserPermissions] = useState<RolePermissionsMap>({});
   const [showNotifModal, setShowNotifModal] = useState(false);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [showProfileMenuModal, setShowProfileMenuModal] = useState(false);
+  const [showProfileDetailModal, setShowProfileDetailModal] = useState(false);
+  const [availabilityStatus, setAvailabilityStatus] = useState<AvailabilityStatus>('online');
 
   const loadNotificationsCount = useCallback(async (userId: string) => {
     try {
@@ -108,6 +119,27 @@ function MainApp() {
         const saved = await AsyncStorage.getItem('user_session');
         if (saved) {
           const parsed = JSON.parse(saved);
+
+          // Verify platform permission: Mobile Login
+          if (parsed.role) {
+            const { data: mobPerm } = await supabase
+              .from('role_menu_permissions')
+              .select('can_view')
+              .eq('role', parsed.role)
+              .eq('menu_id', 'login_mobile')
+              .maybeSingle();
+
+            if (mobPerm && mobPerm.can_view === false) {
+              await AsyncStorage.removeItem('user_session');
+              setUser(null);
+              Alert.alert(
+                'Akses Dinonaktifkan',
+                `Izin login Mobile App untuk role ${parsed.role} telah dinonaktifkan oleh Administrator.`
+              );
+              return;
+            }
+          }
+
           setUser(parsed);
           if (parsed.role) {
             loadPermissions(parsed.role);
@@ -298,19 +330,58 @@ function MainApp() {
             )}
           </TouchableOpacity>
 
+          {/* User Profile Avatar / Menu Trigger Button */}
           <TouchableOpacity
-            style={styles.logoutBtn}
-            onPress={handleLogout}
+            style={styles.profileTriggerBtn}
+            onPress={() => setShowProfileMenuModal(true)}
             activeOpacity={0.7}
-            accessibilityLabel="Keluar"
+            accessibilityLabel="Menu Profil Pengguna"
           >
-            <Ionicons name="log-out-outline" size={18} color="#94a3b8" />
+            <Image
+              source={{
+                uri: user.avatar_url || `https://api.dicebear.com/7.x/avataaars/png?seed=${user.id}`,
+              }}
+              style={styles.headerAvatar}
+            />
+            <View
+              style={[
+                styles.avatarStatusBadge,
+                { backgroundColor: STATUS_CONFIG[availabilityStatus]?.dotColor || '#10b981' },
+              ]}
+            />
           </TouchableOpacity>
         </View>
       </View>
 
       {/* Screen Viewport */}
       <View style={styles.screenContainer}>{renderScreen()}</View>
+
+      {/* Profile Menu Dropdown Sheet (matches Web style) */}
+      {showProfileMenuModal && user && (
+        <UserProfileMenuModal
+          visible={showProfileMenuModal}
+          onClose={() => setShowProfileMenuModal(false)}
+          user={user}
+          availabilityStatus={availabilityStatus}
+          onStatusChange={(st) => setAvailabilityStatus(st)}
+          onOpenProfile={() => setShowProfileDetailModal(true)}
+          onOpenSettings={
+            user.role === 'admin' || canAccessMenu(userPermissions, 'settings')
+              ? () => setActiveTab('settings')
+              : undefined
+          }
+          onLogout={handleLogout}
+        />
+      )}
+
+      {/* User Profile Detail & Password Change Modal */}
+      {showProfileDetailModal && user && (
+        <UserProfileDetailModal
+          visible={showProfileDetailModal}
+          onClose={() => setShowProfileDetailModal(false)}
+          user={user}
+        />
+      )}
 
       {/* In-App Notification Modal */}
       {showNotifModal && user && (
@@ -566,6 +637,32 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  profileTriggerBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#1e293b',
+    borderWidth: 1.5,
+    borderColor: '#334155',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  headerAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+  },
+  avatarStatusBadge: {
+    position: 'absolute',
+    bottom: -1,
+    right: -1,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#020617',
   },
   notifBtn: {
     width: 38,

@@ -258,6 +258,7 @@ export const Layout: React.FC<LayoutProps> = ({
       subItems: [
         { id: 'rbac', label: 'Hak Akses & Role (RBAC)', badge: 'Akses', rbacMenuId: 'settings_rbac' },
         { id: 'teams', label: 'Manajemen Tim & Anggota', badge: 'TL', rbacMenuId: 'settings_teams' },
+        { id: 'channels', label: 'Channel Retail (Watsons, Guardian)', badge: 'Ritel', rbacMenuId: 'settings_channels' },
         { id: 'brands', label: 'Pengaturan Brand', badge: 'Master', rbacMenuId: 'settings_brands' },
         { id: 'benefits', label: 'Pengaturan Benefit & Plafon', badge: 'Plafon', rbacMenuId: 'settings_benefits' },
         { id: 'config', label: 'Master Config & Cut-Off', badge: 'Cut-Off', rbacMenuId: 'settings_config' },

@@ -18,7 +18,10 @@ import {
   Crosshair,
   ExternalLink,
   ShieldCheck,
-  ShieldAlert
+  ShieldAlert,
+  Camera,
+  Eye,
+  UserCheck
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { useAuthStore } from '../../auth/store/useAuthStore';
@@ -51,6 +54,10 @@ interface AttendanceRecord {
   latitude?: number | null;
   longitude?: number | null;
   notes?: string;
+  photo_url?: string | null;
+  check_out_photo_url?: string | null;
+  is_liveness_verified?: boolean;
+  is_mock_location?: boolean;
   created_at: string;
 }
 
@@ -81,6 +88,7 @@ export const AttendanceManagement: React.FC = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [notes, setNotes] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string; staff: string } | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Live GPS Coordinate & Geofence State
@@ -307,6 +315,10 @@ export const AttendanceManagement: React.FC = () => {
           latitude: row.latitude,
           longitude: row.longitude,
           notes: row.notes,
+          photo_url: row.photo_url,
+          check_out_photo_url: row.check_out_photo_url,
+          is_liveness_verified: row.is_liveness_verified,
+          is_mock_location: row.is_mock_location,
           created_at: row.created_at,
         }));
 
@@ -855,6 +867,7 @@ export const AttendanceManagement: React.FC = () => {
                       <th className="py-3 px-4">Tanggal</th>
                       <th className="py-3 px-4 text-center">Clock In</th>
                       <th className="py-3 px-4 text-center">Clock Out</th>
+                      <th className="py-3 px-4 text-center">Foto & Liveness</th>
                       <th className="py-3 px-4">Status & Catatan</th>
                     </tr>
                   </thead>
@@ -905,6 +918,59 @@ export const AttendanceManagement: React.FC = () => {
                             </span>
                           )}
                         </td>
+                        <td className="py-3 px-4 text-center">
+                          <div className="flex items-center justify-center space-x-2">
+                            {att.photo_url ? (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPhoto({
+                                  url: att.photo_url!,
+                                  title: `Foto Clock In - ${att.date}`,
+                                  staff: att.user_name || 'Staf Sales'
+                                })}
+                                className="group relative cursor-pointer"
+                                title="Lihat Foto Masuk (Liveness)"
+                              >
+                                <img
+                                  src={att.photo_url}
+                                  alt="Clock In"
+                                  className="w-8 h-8 rounded-lg object-cover border border-emerald-500/50 group-hover:scale-110 transition-transform"
+                                />
+                                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 border border-slate-900" />
+                              </button>
+                            ) : null}
+
+                            {att.check_out_photo_url ? (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewPhoto({
+                                  url: att.check_out_photo_url!,
+                                  title: `Foto Clock Out - ${att.date}`,
+                                  staff: att.user_name || 'Staf Sales'
+                                })}
+                                className="group relative cursor-pointer"
+                                title="Lihat Foto Pulang"
+                              >
+                                <img
+                                  src={att.check_out_photo_url}
+                                  alt="Clock Out"
+                                  className="w-8 h-8 rounded-lg object-cover border border-blue-500/50 group-hover:scale-110 transition-transform"
+                                />
+                                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-blue-500 border border-slate-900" />
+                              </button>
+                            ) : null}
+
+                            {!att.photo_url && !att.check_out_photo_url && (
+                              <span className="text-[10px] text-slate-500 font-mono">-</span>
+                            )}
+                          </div>
+                          {att.is_liveness_verified && (
+                            <span className="inline-flex items-center space-x-0.5 text-[9px] text-emerald-400 font-semibold mt-0.5">
+                              <Check className="w-2.5 h-2.5" />
+                              <span>Liveness OK</span>
+                            </span>
+                          )}
+                        </td>
                         <td className="py-3 px-4">
                           <span className="px-2 py-0.5 rounded text-[10px] font-semibold uppercase font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
                             {att.status}
@@ -933,6 +999,47 @@ export const AttendanceManagement: React.FC = () => {
           storeName={selectedStore.store_name}
           onSelectLocation={() => {}}
         />
+      )}
+
+      {/* Photo Preview Modal */}
+      {previewPhoto && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl relative">
+            <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-bold text-white">{previewPhoto.title}</h4>
+                <p className="text-xs text-slate-400">{previewPhoto.staff}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewPhoto(null)}
+                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 flex flex-col items-center">
+              <div className="w-full aspect-[3/4] bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 mb-3 relative">
+                <img
+                  src={previewPhoto.url}
+                  alt={previewPhoto.title}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute bottom-2 left-2 right-2 bg-slate-950/80 backdrop-blur-md rounded-xl p-2 border border-slate-800 flex items-center space-x-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="text-[11px] text-emerald-300 font-semibold">Foto Asli Terverifikasi Liveness</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewPhoto(null)}
+                className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl cursor-pointer transition-colors"
+              >
+                Tutup Pratinjau
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

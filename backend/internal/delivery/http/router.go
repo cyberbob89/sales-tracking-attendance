@@ -20,6 +20,8 @@ type RouterParams struct {
 	DashHandler     *handler.DashboardHandler
 	AdminHandler    *handler.AdminHandler
 	VoipHandler     *handler.VoipHandler
+	EmailHandler    *handler.EmailHandler
+	UploadHandler   *handler.UploadHandler
 }
 
 func SetupRouter(p RouterParams) *gin.Engine {
@@ -44,6 +46,9 @@ func SetupRouter(p RouterParams) *gin.Engine {
 	}
 	r.Use(cors.New(corsConfig))
 
+	// Serve Static Uploads (Applicant documents, CVs, photos)
+	r.Static("/uploads", "./uploads")
+
 	// Health check endpoint
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(200, gin.H{
@@ -57,6 +62,18 @@ func SetupRouter(p RouterParams) *gin.Engine {
 	{
 		// Public Configurations (IT helpdesk contacts, holidays)
 		api.GET("/config/public", p.AdminHandler.GetPublicConfigs)
+
+		// Email & MPP Invitation Endpoints (Direct Automated Email via Gmail SMTP)
+		if p.EmailHandler != nil {
+			api.GET("/mpp/network-info", p.EmailHandler.GetNetworkInfo)
+			api.POST("/mpp/send-invite-email", p.EmailHandler.SendApplicantInvite)
+			api.POST("/email/send-invite", p.EmailHandler.SendApplicantInvite)
+		}
+
+		// Candidate Documents Upload & Google Drive Integration
+		if p.UploadHandler != nil {
+			api.POST("/mpp/upload-applicant-documents", p.UploadHandler.UploadApplicantDocuments)
+		}
 
 		// VoIP Calling Endpoints (Direct Backend Calling Process to 147.139.176.214)
 		if p.VoipHandler != nil {

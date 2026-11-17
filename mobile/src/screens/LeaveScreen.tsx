@@ -10,8 +10,10 @@ import {
   Alert,
   RefreshControl,
   Modal,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { supabase } from '../services/supabase';
 import { UserProfile, LeaveRequest } from '../types';
 import { 
@@ -50,6 +52,56 @@ export const LeaveScreen: React.FC<LeaveScreenProps> = ({ user }) => {
   const [leaveType, setLeaveType] = useState<'annual' | 'sick' | 'permit'>('annual');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Date Picker States
+  const [pickerMode, setPickerMode] = useState<'start' | 'end' | null>(null);
+  const [tempDate, setTempDate] = useState<Date>(new Date());
+
+  const formatDateToYMD = (d: Date): string => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const calculateDays = (s: string, e: string): number => {
+    if (!s || !e) return 0;
+    const d1 = new Date(s);
+    const d2 = new Date(e);
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return 0;
+    const diffMs = d2.getTime() - d1.getTime();
+    if (diffMs < 0) return 0;
+    return Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1;
+  };
+
+  const openStartDatePicker = () => {
+    const initial = startDate ? new Date(startDate) : new Date();
+    setTempDate(isNaN(initial.getTime()) ? new Date() : initial);
+    setPickerMode('start');
+  };
+
+  const openEndDatePicker = () => {
+    const initial = endDate ? new Date(endDate) : (startDate ? new Date(startDate) : new Date());
+    setTempDate(isNaN(initial.getTime()) ? new Date() : initial);
+    setPickerMode('end');
+  };
+
+  const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (Platform.OS === 'android') {
+      setPickerMode(null);
+    }
+    if (event.type === 'set' && selectedDate) {
+      const formatted = formatDateToYMD(selectedDate);
+      if (pickerMode === 'start') {
+        setStartDate(formatted);
+        if (!endDate || new Date(formatted) > new Date(endDate)) {
+          setEndDate(formatted);
+        }
+      } else {
+        setEndDate(formatted);
+      }
+    }
+  };
 
   // Reject Modal State
   const [rejectModalVisible, setRejectModalVisible] = useState(false);
@@ -530,6 +582,7 @@ export const LeaveScreen: React.FC<LeaveScreenProps> = ({ user }) => {
                       >
                         {item.status === 'approved' ? 'TELAH DISETUJUI' : 'TELAH DITOLAK'}
                         {item.approver?.full_name ? ` oleh ${item.approver.full_name}` : ''}
+                        {item.approved_at ? ` (${new Date(item.approved_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}
                       </Text>
                     </View>
                   )}
@@ -604,25 +657,59 @@ export const LeaveScreen: React.FC<LeaveScreenProps> = ({ user }) => {
             <View style={styles.grid2}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>Tanggal Mulai</Text>
-                <TextInput
-                  style={styles.input}
-                  value={startDate}
-                  onChangeText={setStartDate}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#64748b"
-                />
+                <TouchableOpacity
+                  style={styles.datePickerBtn}
+                  onPress={openStartDatePicker}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name="calendar-outline"
+                    size={16}
+                    color={startDate ? '#10b981' : '#64748b'}
+                  />
+                  <Text style={[styles.datePickerText, !startDate && styles.placeholderText]}>
+                    {startDate || 'Pilih Tanggal'}
+                  </Text>
+                </TouchableOpacity>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.label}>Tanggal Selesai</Text>
-                <TextInput
-                  style={styles.input}
-                  value={endDate}
-                  onChangeText={setEndDate}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#64748b"
-                />
+                <TouchableOpacity
+                  style={styles.datePickerBtn}
+                  onPress={openEndDatePicker}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name="calendar-outline"
+                    size={16}
+                    color={endDate ? '#10b981' : '#64748b'}
+                  />
+                  <Text style={[styles.datePickerText, !endDate && styles.placeholderText]}>
+                    {endDate || 'Pilih Tanggal'}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
+
+            {/* Estimated Days & Quota Impact Banner */}
+            {startDate && endDate && (
+              <View style={styles.estimatedDaysBanner}>
+                <Ionicons name="time-outline" size={16} color="#38bdf8" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.estimatedDaysText}>
+                    Durasi Pengajuan:{' '}
+                    <Text style={{ color: '#38bdf8', fontWeight: 'bold' }}>
+                      {calculateDays(startDate, endDate)} Hari
+                    </Text>
+                    {leaveType === 'annual' && (
+                      <Text style={{ color: '#94a3b8' }}>
+                        {' '}(Estimasi sisa kuota: {Math.max(0, balance - calculateDays(startDate, endDate))} hari)
+                      </Text>
+                    )}
+                  </Text>
+                </View>
+              </View>
+            )}
 
             <Text style={styles.label}>Alasan / Keterangan</Text>
             <TextInput
@@ -797,6 +884,129 @@ export const LeaveScreen: React.FC<LeaveScreenProps> = ({ user }) => {
           </View>
         </View>
       </Modal>
+
+      {/* ============================================================ */}
+      {/* DATE PICKER COMPONENT (ANDROID, IOS, WEB)                    */}
+      {/* ============================================================ */}
+      {Platform.OS === 'android' && pickerMode && (
+        <DateTimePicker
+          value={tempDate}
+          mode="date"
+          display="default"
+          onChange={handleDateChange}
+        />
+      )}
+
+      {Platform.OS === 'ios' && (
+        <Modal
+          visible={pickerMode !== null}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setPickerMode(null)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.iosPickerContainer}>
+              <View style={styles.iosPickerHeader}>
+                <TouchableOpacity onPress={() => setPickerMode(null)} style={styles.iosPickerHeaderBtn}>
+                  <Text style={styles.iosCancelText}>Batal</Text>
+                </TouchableOpacity>
+                <Text style={styles.iosPickerTitle}>
+                  {pickerMode === 'start' ? 'Pilih Tanggal Mulai' : 'Pilih Tanggal Selesai'}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    const formatted = formatDateToYMD(tempDate);
+                    if (pickerMode === 'start') {
+                      setStartDate(formatted);
+                      if (!endDate || new Date(formatted) > new Date(endDate)) {
+                        setEndDate(formatted);
+                      }
+                    } else {
+                      setEndDate(formatted);
+                    }
+                    setPickerMode(null);
+                  }}
+                  style={styles.iosPickerHeaderBtn}
+                >
+                  <Text style={styles.iosDoneText}>Selesai</Text>
+                </TouchableOpacity>
+              </View>
+              <DateTimePicker
+                value={tempDate}
+                mode="date"
+                display="spinner"
+                themeVariant="dark"
+                textColor="#ffffff"
+                onChange={(_, selectedDate) => {
+                  if (selectedDate) setTempDate(selectedDate);
+                }}
+              />
+            </View>
+          </View>
+        </Modal>
+      )}
+
+      {Platform.OS === 'web' && pickerMode && (
+        <Modal
+          visible={pickerMode !== null}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setPickerMode(null)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.webDatePickerCard}>
+              <Text style={styles.webPickerTitle}>
+                {pickerMode === 'start' ? 'Pilih Tanggal Mulai' : 'Pilih Tanggal Selesai'}
+              </Text>
+              <input
+                type="date"
+                value={formatDateToYMD(tempDate)}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    setTempDate(new Date(e.target.value));
+                  }
+                }}
+                style={{
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  padding: '12px',
+                  borderRadius: '10px',
+                  border: '1px solid #334155',
+                  width: '100%',
+                  fontSize: '14px',
+                  marginBottom: '16px',
+                  boxSizing: 'border-box',
+                }}
+              />
+              <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
+                <TouchableOpacity
+                  style={styles.cancelModalBtn}
+                  onPress={() => setPickerMode(null)}
+                >
+                  <Text style={styles.cancelModalText}>Batal</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.confirmRejectBtn, { backgroundColor: '#059669' }]}
+                  onPress={() => {
+                    const formatted = formatDateToYMD(tempDate);
+                    if (pickerMode === 'start') {
+                      setStartDate(formatted);
+                      if (!endDate || new Date(formatted) > new Date(endDate)) {
+                        setEndDate(formatted);
+                      }
+                    } else {
+                      setEndDate(formatted);
+                    }
+                    setPickerMode(null);
+                  }}
+                >
+                  <Text style={styles.confirmRejectText}>Pilih</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      )}
     </ScrollView>
   );
 };
@@ -1096,4 +1306,97 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   confirmRejectText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+
+  // Date Picker Components & Estimated Days Styles
+  datePickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#020617',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  datePickerText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  placeholderText: {
+    color: '#64748b',
+    fontWeight: 'normal',
+  },
+  estimatedDaysBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.25)',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+  },
+  estimatedDaysText: {
+    fontSize: 11,
+    color: '#e2e8f0',
+  },
+
+  // iOS Picker Modal
+  iosPickerContainer: {
+    backgroundColor: '#0f172a',
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  iosPickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1e293b',
+    marginBottom: 10,
+  },
+  iosPickerHeaderBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  iosPickerTitle: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  iosCancelText: {
+    color: '#94a3b8',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  iosDoneText: {
+    color: '#10b981',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+
+  // Web Picker Modal
+  webDatePickerCard: {
+    backgroundColor: '#0f172a',
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#334155',
+    maxWidth: 320,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  webPickerTitle: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 14,
+  },
 });

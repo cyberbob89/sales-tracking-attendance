@@ -17,6 +17,7 @@ import (
 	"github.com/salestracking/backend/internal/repository/postgres"
 	"github.com/salestracking/backend/internal/repository/redis"
 	"github.com/salestracking/backend/internal/scheduler"
+	"github.com/salestracking/backend/internal/service"
 	"github.com/salestracking/backend/internal/usecase"
 )
 
@@ -76,6 +77,10 @@ func main() {
 	dashHandler := handler.NewDashboardHandler(targetUC)
 	adminHandler := handler.NewAdminHandler(adminUserUC, adminStoreUC, adminProductUC, adminTargetUC, adminConfigUC)
 	voipHandler := handler.NewVoipHandler(cfg)
+	emailService := service.NewEmailService(cfg)
+	emailHandler := handler.NewEmailHandler(emailService)
+	uploadService := service.NewUploadService(cfg)
+	uploadHandler := handler.NewUploadHandler(uploadService)
 
 	// 6. Setup Router
 	router := delivery.SetupRouter(delivery.RouterParams{
@@ -87,6 +92,8 @@ func main() {
 		DashHandler:    dashHandler,
 		AdminHandler:   adminHandler,
 		VoipHandler:    voipHandler,
+		EmailHandler:   emailHandler,
+		UploadHandler:  uploadHandler,
 	})
 
 	server := &http.Server{

@@ -25,6 +25,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { formatNominalInput, parseNominalInput } from '../../../lib/formatters';
 import { useAuthStore } from '../../auth/store/useAuthStore';
 import { useRbacStore } from '../../settings/store/useRbacStore';
 import { resolveHierarchyApprover, createNotification } from '../../notifications/services/approval';
@@ -141,16 +142,22 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
     setTimeout(() => setSuccessMessage(null), 3500);
   };
 
-  // Check if current user can approve a given claim
-  const canUserApprove = useCallback((item: ReimbursementClaim) => {
-    if (!user || item.status !== 'pending') return false;
+  // Check if an item is within the current user's approver scope (regardless of pending/approved/rejected status)
+  const isItemInApproverScope = useCallback((item: ReimbursementClaim) => {
+    if (!user) return false;
     if (item.user_id === user.id) return false; // Cannot approve own claim
     if (user.role === 'admin') return true;
     if (user.role === 'team_leader') {
-      return item.designated_approver_id === user.id || teamMemberIds.includes(item.user_id);
+      return item.designated_approver_id === user.id || teamMemberIds.includes(item.user_id) || item.approved_by === user.id;
     }
     return false;
   }, [user, teamMemberIds]);
+
+  // Check if current user can take action (approve/reject) on a given claim (must be pending)
+  const canUserApprove = useCallback((item: ReimbursementClaim) => {
+    if (!user || item.status !== 'pending') return false;
+    return isItemInApproverScope(item);
+  }, [user, isItemInApproverScope]);
 
   const loadData = useCallback(async () => {
     try {
@@ -496,8 +503,8 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
   }, [claims, user?.id]);
 
   const inboxClaimsList = useMemo(() => {
-    return claims.filter((c) => canUserApprove(c));
-  }, [claims, canUserApprove]);
+    return claims.filter((c) => isItemInApproverScope(c));
+  }, [claims, isItemInApproverScope]);
 
   const totalMyApproved = useMemo(() => {
     return myClaimsList
@@ -515,7 +522,7 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
   const displayedClaims = useMemo(() => {
     let base = activeTab === 'my_claims' ? myClaimsList : claims;
     if (activeTab === 'inbox') {
-      base = claims.filter((c) => canUserApprove(c));
+      base = claims.filter((c) => isItemInApproverScope(c));
     }
 
     return base.filter((c) => {
@@ -527,7 +534,7 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
       const matchesStatus = statusFilter === 'all' || c.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
-  }, [activeTab, myClaimsList, claims, canUserApprove, searchQuery, statusFilter]);
+  }, [activeTab, myClaimsList, claims, isItemInApproverScope, searchQuery, statusFilter]);
 
   const selectedBenefitObj = useMemo(() => {
     return benefitTypes.find((b) => b.id === selectedBenefitId);
@@ -600,9 +607,9 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Persetujuan Masuk (Inbox)</span>
-            {inboxClaimsList.length > 0 && (
+            {inboxClaimsList.filter(c => c.status === 'pending').length > 0 && (
               <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-amber-500 text-slate-900 font-bold animate-pulse">
-                {inboxClaimsList.length}
+                {inboxClaimsList.filter(c => c.status === 'pending').length}
               </span>
             )}
           </button>
@@ -1036,15 +1043,18 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
                   <label className="block text-xs font-medium text-slate-300 mb-1">
                     Nominal Klaim (Rupiah) <span className="text-rose-400">*</span>
                   </label>
-                  <input
-                    type="number"
-                    min="1000"
-                    step="1000"
-                    required
-                    value={amount}
-                    onChange={(e) => setAmount(Number(e.target.value))}
-                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500"
-                  />
+                  <div className="relative">
+                    <span className="absolute left-3 top-2 text-xs font-mono text-teal-400 font-bold">Rp</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      value={amount ? formatNominalInput(amount) : ''}
+                      onChange={(e) => setAmount(parseNominalInput(e.target.value))}
+                      placeholder="Contoh: 100.000"
+                      className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500"
+                    />
+                  </div>
                 </div>
               </div>
 

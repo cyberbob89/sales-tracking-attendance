@@ -6,7 +6,8 @@ import {
   Sparkles, 
   Sliders, 
   Tag, 
-  Gift 
+  Gift,
+  Building2
 } from 'lucide-react';
 import { useAuthStore } from '../../auth/store/useAuthStore';
 import { useRbacStore } from '../store/useRbacStore';
@@ -14,10 +15,11 @@ import { RbacSettingsTab } from './RbacSettingsTab';
 import { TeamManagementTab } from './TeamManagementTab';
 import { BrandManagementTab } from './BrandManagementTab';
 import { BenefitSettingsTab } from './BenefitSettingsTab';
+import { ChannelManagementTab } from '../../stores/components/ChannelManagementTab';
 import { ConfigManagement } from '../../config/components/ConfigManagement';
 import { ThemePickerView } from '../../theme/components/ThemePickerView';
 
-export type SettingsTabId = 'rbac' | 'teams' | 'brands' | 'benefits' | 'config' | 'theme';
+export type SettingsTabId = 'rbac' | 'teams' | 'channels' | 'brands' | 'benefits' | 'config' | 'theme';
 
 interface SettingsViewProps {
   activeTab?: SettingsTabId;
@@ -34,6 +36,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const allTabs = [
     { id: 'rbac' as const, label: 'Hak Akses & Role (RBAC)', icon: ShieldCheck, badge: 'Akses Menu', rbacId: 'settings_rbac' },
     { id: 'teams' as const, label: 'Manajemen Tim & Anggota', icon: Users, badge: 'Team Leader', rbacId: 'settings_teams' },
+    { id: 'channels' as const, label: 'Channel Retail & Akun', icon: Building2, badge: 'Watsons/Guardian', rbacId: 'settings_channels' },
     { id: 'brands' as const, label: 'Pengaturan Brand', icon: Tag, badge: 'Master Data', rbacId: 'settings_brands' },
     { id: 'benefits' as const, label: 'Pengaturan Benefit & Plafon', icon: Gift, badge: 'Plafon & Role', rbacId: 'settings_benefits' },
     { id: 'config' as const, label: 'Master Config & Cut-Off', icon: Sliders, badge: 'FR-17', rbacId: 'settings_config' },
@@ -91,6 +94,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="animate-fade-in">
         {activeTab === 'rbac' && <RbacSettingsTab />}
         {activeTab === 'teams' && <TeamManagementTab />}
+        {activeTab === 'channels' && <ChannelManagementTab />}
         {activeTab === 'brands' && <BrandManagementTab />}
         {activeTab === 'benefits' && <BenefitSettingsTab />}
         {activeTab === 'config' && <ConfigManagement />}

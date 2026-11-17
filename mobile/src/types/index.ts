@@ -6,6 +6,7 @@ export interface UserProfile {
   avatar_url?: string;
   leave_balance?: number;
   phone?: string;
+  plain_password?: string;
   joined_at?: string;
   created_at?: string;
   assigned_stores?: StoreItem[];
@@ -31,6 +32,7 @@ export interface UserProfile {
   bank_name?: string;
   bank_account_number?: string;
   bank_account_holder?: string;
+  base_face_photo_url?: string | null;
 }
 
 export interface StoreItem {
@@ -41,6 +43,19 @@ export interface StoreItem {
   latitude?: number | null;
   longitude?: number | null;
   radius_meters?: number;
+  channel_id?: string | null;
+  mall_name?: string | null;
+  team_leader_id?: string | null;
+  retail_channels?: {
+    id: string;
+    channel_code: string;
+    channel_name: string;
+  } | null;
+  team_leader?: {
+    id: string;
+    full_name: string;
+    email: string;
+  } | null;
   is_active: boolean;
   current_target?: number;
   current_omset?: number;
@@ -61,6 +76,15 @@ export interface AttendanceRecord {
   latitude?: number | null;
   longitude?: number | null;
   notes?: string;
+  photo_url?: string | null;
+  check_out_photo_url?: string | null;
+  is_liveness_verified?: boolean;
+  is_mock_location?: boolean;
+  face_similarity_score?: number | null;
+  check_out_face_similarity_score?: number | null;
+  is_face_matched?: boolean;
+  check_out_is_face_matched?: boolean;
+  liveness_details?: Record<string, any> | null;
   created_at: string;
 }
 
@@ -79,6 +103,7 @@ export interface LeaveRequest {
   designated_approver_id?: string | null;
   designated_approver_name?: string;
   approved_by_name?: string;
+  approved_at?: string | null;
   rejection_reason?: string | null;
   created_at: string;
 }
@@ -146,6 +171,7 @@ export interface ReimbursementClaim {
   designated_approver_id?: string | null;
   designated_approver_name?: string;
   approved_by_name?: string;
+  approved_at?: string | null;
   rejection_reason?: string | null;
   created_at: string;
 }
@@ -285,6 +311,12 @@ export interface ApplicantItem {
   bank_name?: string | null;
   bank_account_number?: string | null;
   bank_account_holder?: string | null;
+
+  // Documents
+  ktp_photo_url?: string | null;
+  selfie_photo_url?: string | null;
+  cv_resume_url?: string | null;
+  education_certificate_url?: string | null;
 
   hired_user_id?: string | null;
   hired_at?: string | null;

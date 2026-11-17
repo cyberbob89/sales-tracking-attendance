@@ -1,10 +1,7 @@
 import axios from 'axios';
 
 const getBaseUrl = (): string => {
-  if (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-    return `http://${window.location.hostname}:8080/api/v1`;
-  }
-  return import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
+  return '/api/v1';
 };
 
 export const API_BASE_URL = getBaseUrl();

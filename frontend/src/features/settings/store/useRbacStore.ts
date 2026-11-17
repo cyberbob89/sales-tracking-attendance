@@ -13,13 +13,17 @@ export interface MenuItemDef {
   id: string;
   label: string;
   description: string;
-  category: 'core' | 'operations' | 'analytics' | 'system';
+  category: 'core' | 'operations' | 'analytics' | 'system' | 'platform';
   isSubMenu?: boolean;
   parentId?: string;
   parentLabel?: string;
 }
 
 export const SYSTEM_MENUS: MenuItemDef[] = [
+  // Platform & Akses Login
+  { id: 'login_web', label: 'Akses Login Web Admin', description: 'Izin masuk ke aplikasi Web Admin melalui browser', category: 'platform' },
+  { id: 'login_mobile', label: 'Akses Login Mobile App', description: 'Izin masuk ke aplikasi Mobile Android/iOS', category: 'platform' },
+
   // Core
   { id: 'dashboard', label: 'Dashboard Utama', description: 'Ringkasan KPI, omset, dan metrik penjualan', category: 'core' },
   { id: 'users', label: 'Manajemen User', description: 'Kelola akun user, kredensial, dan hak akses', category: 'core' },
@@ -79,6 +83,7 @@ export const SYSTEM_MENUS: MenuItemDef[] = [
   { id: 'settings', label: 'Pengaturan Sistem', description: 'Menu induk pusat kendali konfigurasi & parameter global', category: 'system' },
   { id: 'settings_rbac', label: 'Hak Akses & Role (RBAC)', description: 'Matriks kontrol hak akses menu dan sub-menu', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
   { id: 'settings_teams', label: 'Manajemen Tim & Anggota', description: 'Struktur tim sales dan penetapan Team Leader', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
+  { id: 'settings_channels', label: 'Channel Retail & Akun', description: 'Master data retail channels (Watsons, Guardian, Century, dll)', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
   { id: 'settings_brands', label: 'Pengaturan Brand', description: 'Master data brand dan kategori produk', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
   { id: 'settings_benefits', label: 'Pengaturan Benefit & Plafon', description: 'Plafon klaim tahunan dan kriteria benefit umroh', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
   { id: 'settings_config', label: 'Master Config & Cut-Off', description: 'Konfigurasi global cut-off tanggal penjualan', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
@@ -88,6 +93,8 @@ export const SYSTEM_MENUS: MenuItemDef[] = [
 
 export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermission>> = {
   admin: {
+    login_web: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    login_mobile: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     dashboard: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     users: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     assignments: { can_view: true, can_create: true, can_edit: true, can_delete: true },
@@ -126,6 +133,7 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     settings: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     settings_rbac: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     settings_teams: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    settings_channels: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     settings_brands: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     settings_benefits: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     settings_config: { can_view: true, can_create: true, can_edit: true, can_delete: true },
@@ -133,6 +141,8 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     wa_templates: { can_view: true, can_create: true, can_edit: true, can_delete: true },
   },
   team_leader: {
+    login_web: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    login_mobile: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     dashboard: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     users: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     assignments: { can_view: true, can_create: false, can_edit: false, can_delete: false },
@@ -171,6 +181,7 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     settings: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     settings_rbac: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     settings_teams: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    settings_channels: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     settings_brands: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     settings_benefits: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     settings_config: { can_view: false, can_create: false, can_edit: false, can_delete: false },
@@ -178,6 +189,8 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     wa_templates: { can_view: true, can_create: false, can_edit: false, can_delete: false },
   },
   sales: {
+    login_web: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    login_mobile: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     dashboard: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     users: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     assignments: { can_view: true, can_create: false, can_edit: false, can_delete: false },

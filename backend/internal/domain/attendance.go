@@ -25,10 +25,14 @@ type Attendance struct {
 	Status       AttendanceStatus `json:"status"`
 	CheckInTime  time.Time        `json:"check_in_time"`
 	CheckOutTime *time.Time       `json:"check_out_time,omitempty"`
-	Latitude     *float64         `json:"latitude,omitempty"`
-	Longitude    *float64         `json:"longitude,omitempty"`
-	Notes        string           `json:"notes,omitempty"`
-	CreatedAt    time.Time        `json:"created_at"`
+	Latitude           *float64         `json:"latitude,omitempty"`
+	Longitude          *float64         `json:"longitude,omitempty"`
+	Notes              string           `json:"notes,omitempty"`
+	PhotoURL           *string          `json:"photo_url,omitempty"`
+	CheckOutPhotoURL   *string          `json:"check_out_photo_url,omitempty"`
+	IsLivenessVerified bool             `json:"is_liveness_verified"`
+	IsMockLocation     bool             `json:"is_mock_location"`
+	CreatedAt          time.Time        `json:"created_at"`
 }
 
 type AttendanceSummary struct {

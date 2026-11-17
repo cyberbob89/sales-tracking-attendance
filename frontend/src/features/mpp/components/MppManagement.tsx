@@ -32,7 +32,16 @@ import {
   ArrowRight,
   TrendingUp,
   UserCheck,
-  RefreshCw
+  RefreshCw,
+  Paperclip,
+  Camera,
+  Loader2,
+  Download,
+  Upload,
+  Folder,
+  QrCode,
+  Smartphone,
+  Globe
 } from 'lucide-react';
 import { supabase, createSalesOrAdminUser } from '../../../lib/supabase';
 import { useAuthStore } from '../../auth/store/useAuthStore';
@@ -114,10 +123,70 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
   const [inviteEmail, setInviteEmail] = useState('');
   const [invitePhone, setInvitePhone] = useState('');
   const [generatedInviteLink, setGeneratedInviteLink] = useState<string | null>(null);
+  const [generatedToken, setGeneratedToken] = useState<string | null>(null);
+  const [detectedLanIp, setDetectedLanIp] = useState<string>('192.168.88.178');
+  const [detectedAppUrl, setDetectedAppUrl] = useState<string>('http://192.168.88.178:5173');
+  const [inviteBaseUrl, setInviteBaseUrl] = useState<string>(() => {
+    const saved = localStorage.getItem('mpp_invite_base_url');
+    if (saved && !saved.includes('localhost') && !saved.includes('127.0.0.1') && !saved.includes('192.168.0.108')) {
+      return saved;
+    }
+    if (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      return `${window.location.protocol}//${window.location.hostname}:${window.location.port || '5173'}`;
+    }
+    return import.meta.env.VITE_PUBLIC_APP_URL || 'http://192.168.88.178:5173';
+  });
+  const [customBaseUrlInput, setCustomBaseUrlInput] = useState<string>('');
+  const [showCustomUrlInput, setShowCustomUrlInput] = useState<boolean>(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
+  const [isSendingAutoEmail, setIsSendingAutoEmail] = useState(false);
+  const [autoEmailResult, setAutoEmailResult] = useState<{
+    success: boolean;
+    message: string;
+    needsAppPassword?: boolean;
+    helpUrl?: string;
+  } | null>(null);
+
+  const handleUpdateBaseUrl = (newBaseUrl: string) => {
+    const cleanBase = newBaseUrl.trim().replace(/\/$/, '');
+    setInviteBaseUrl(cleanBase);
+    localStorage.setItem('mpp_invite_base_url', cleanBase);
+    if (generatedToken) {
+      setGeneratedInviteLink(`${cleanBase}/?apply=${generatedToken}`);
+    }
+  };
+
+  // Automatically fetch active LAN IP & network information on load
+  useEffect(() => {
+    fetch('/api/v1/mpp/network-info')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success && data.app_url) {
+          setDetectedLanIp(data.lan_ip);
+          setDetectedAppUrl(data.app_url);
+          setInviteBaseUrl((prev) => {
+            if (!prev || prev.includes('localhost') || prev.includes('127.0.0.1') || prev.includes('192.168.0.108')) {
+              localStorage.setItem('mpp_invite_base_url', data.app_url);
+              return data.app_url;
+            }
+            return prev;
+          });
+        }
+      })
+      .catch((err) => console.warn('Network info fetch error:', err));
+  }, []);
 
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedApplicant, setSelectedApplicant] = useState<Applicant | null>(null);
+
+  // Document / Lightbox Preview Modal State
+  const [filePreview, setFilePreview] = useState<{
+    isOpen: boolean;
+    title: string;
+    url: string;
+    type: 'image' | 'pdf' | 'other';
+    fileName: string;
+  } | null>(null);
 
   const [showHireModal, setShowHireModal] = useState(false);
   const [hiringApplicant, setHiringApplicant] = useState<Applicant | null>(null);
@@ -143,7 +212,7 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
   const [jobRequirements, setJobRequirements] = useState('');
 
   // Applicant Manual Form State
-  const [applicantModalTab, setApplicantModalTab] = useState<'account' | 'identity' | 'address' | 'payroll'>('account');
+  const [applicantModalTab, setApplicantModalTab] = useState<'account' | 'identity' | 'address' | 'payroll' | 'documents'>('account');
   const [appFullName, setAppFullName] = useState('');
   const [appEmail, setAppEmail] = useState('');
   const [appPhone, setAppPhone] = useState('');
@@ -172,6 +241,11 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
   const [appNpwp, setAppNpwp] = useState('');
   const [appBpjsTk, setAppBpjsTk] = useState('');
   const [appBpjsKes, setAppBpjsKes] = useState('');
+  // Uploaded files
+  const [appKtpPhotoUrl, setAppKtpPhotoUrl] = useState('');
+  const [appSelfiePhotoUrl, setAppSelfiePhotoUrl] = useState('');
+  const [appCvResumeUrl, setAppCvResumeUrl] = useState('');
+  const [appEducationCertUrl, setAppEducationCertUrl] = useState('');
 
   useEffect(() => {
     fetchInitialData();
@@ -317,8 +391,72 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
     setInviteEmail('');
     setInvitePhone('');
     setGeneratedInviteLink(null);
+    setGeneratedToken(null);
     setCopyFeedback(false);
+    setAutoEmailResult(null);
+    setIsSendingAutoEmail(false);
     setShowInviteModal(true);
+  };
+
+  const handleSendAutoEmail = async (overrideLink?: string) => {
+    let link = overrideLink || generatedInviteLink;
+    if (!link || !inviteEmail) return;
+
+    // Sanitize link so that candidate never receives an unroutable localhost or obsolete IP address
+    if (link.includes('localhost') || link.includes('127.0.0.1') || link.includes('192.168.0.108')) {
+      const activeBase = detectedAppUrl || 'http://192.168.88.178:5173';
+      link = link.replace(/https?:\/\/(localhost|127\.0\.0\.1|192\.168\.0\.108)(:\d+)?/, activeBase);
+    }
+
+    try {
+      setIsSendingAutoEmail(true);
+      setAutoEmailResult(null);
+
+      const job = jobs.find((j) => j.id === inviteJobId);
+      const getApiUrl = () => {
+        // Use Vite proxy directly when available
+        return '/api/v1';
+      };
+      const apiUrl = getApiUrl();
+
+      const res = await fetch(`${apiUrl}/mpp/send-invite-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to_email: inviteEmail.trim(),
+          applicant_name: inviteName.trim(),
+          job_title: job?.job_title || 'Kandidat',
+          invite_link: link,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setAutoEmailResult({
+          success: false,
+          message: data.error || 'Gagal mengirim email via server Gmail.',
+          needsAppPassword: data.needs_app_password,
+          helpUrl: data.help_url,
+        });
+      } else {
+        setAutoEmailResult({
+          success: true,
+          message: data.message || `Email undangan resmi berhasil dikirimkan ke ${inviteEmail}!`,
+        });
+      }
+    } catch (err: any) {
+      const errMsg = err?.message || '';
+      let friendlyMsg = errMsg || 'Gagal menghubungi server API.';
+      if (errMsg.toLowerCase().includes('failed to fetch')) {
+        friendlyMsg = 'Gagal terhubung ke Server API backend (Port 8080). Pastikan backend Go sedang aktif di terminal (go run cmd/api/main.go).';
+      }
+      setAutoEmailResult({
+        success: false,
+        message: friendlyMsg,
+      });
+    } finally {
+      setIsSendingAutoEmail(false);
+    }
   };
 
   const handleCreateInvitation = async (e: React.FormEvent) => {
@@ -331,7 +469,12 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
     try {
       // Generate a unique token
       const token = 'mpp_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
-      const origin = window.location.origin;
+      setGeneratedToken(token);
+      
+      let origin = (inviteBaseUrl || '').trim().replace(/\/$/, '');
+      if (!origin || origin.includes('localhost') || origin.includes('127.0.0.1') || origin.includes('192.168.0.108')) {
+        origin = detectedAppUrl || 'http://192.168.88.178:5173';
+      }
       const inviteUrl = `${origin}/?apply=${token}`;
 
       const payload = {
@@ -354,6 +497,7 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
 
       setGeneratedInviteLink(inviteUrl);
       fetchInitialData();
+      handleSendAutoEmail(inviteUrl);
     } catch (err: any) {
       alert('Gagal membuat undangan: ' + err.message);
     }
@@ -364,6 +508,63 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
     navigator.clipboard.writeText(generatedInviteLink);
     setCopyFeedback(true);
     setTimeout(() => setCopyFeedback(false), 2500);
+  };
+
+  // Convert Data URL (Base64) to Object Blob URL to bypass browser top-level navigation blocks
+  const convertDataUrlToBlobUrl = (dataUrl: string): { blobUrl: string; mimeType: string } => {
+    if (!dataUrl || !dataUrl.startsWith('data:')) {
+      return { blobUrl: dataUrl || '', mimeType: '' };
+    }
+    try {
+      const parts = dataUrl.split(';base64,');
+      const mimeType = parts[0].split(':')[1] || 'application/octet-stream';
+      const byteCharacters = atob(parts[1]);
+      const byteNumbers = new Array(byteCharacters.length);
+      for (let i = 0; i < byteCharacters.length; i++) {
+        byteNumbers[i] = byteCharacters.charCodeAt(i);
+      }
+      const byteArray = new Uint8Array(byteNumbers);
+      const blob = new Blob([byteArray], { type: mimeType });
+      return { blobUrl: URL.createObjectURL(blob), mimeType };
+    } catch (err) {
+      console.error('Error converting Data URL to Blob:', err);
+      return { blobUrl: dataUrl, mimeType: '' };
+    }
+  };
+
+  const handlePreviewApplicantFile = (dataUrl: string, title: string, fileName: string) => {
+    if (!dataUrl) return;
+    const isPdf = dataUrl.startsWith('data:application/pdf') || dataUrl.toLowerCase().includes('.pdf');
+    const isImage = dataUrl.startsWith('data:image') || /\.(jpg|jpeg|png|webp|gif)$/i.test(dataUrl);
+
+    const { blobUrl } = convertDataUrlToBlobUrl(dataUrl);
+    setFilePreview({
+      isOpen: true,
+      title,
+      url: blobUrl,
+      type: isPdf ? 'pdf' : isImage ? 'image' : 'other',
+      fileName,
+    });
+  };
+
+  const handleOpenApplicantFileInNewTab = (dataUrl: string) => {
+    if (!dataUrl) return;
+    const { blobUrl } = convertDataUrlToBlobUrl(dataUrl);
+    const newTab = window.open(blobUrl, '_blank');
+    if (!newTab || newTab.closed || typeof newTab.closed === 'undefined') {
+      alert('Popup diblokir oleh browser. Silakan izinkan pop-up di pengaturan browser Anda.');
+    }
+  };
+
+  const handleDownloadApplicantFile = (dataUrl: string, fileName: string) => {
+    if (!dataUrl) return;
+    const { blobUrl } = convertDataUrlToBlobUrl(dataUrl);
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   // APPLICANT MANUAL ADD / EDIT
@@ -397,6 +598,10 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
     setAppNpwp('');
     setAppBpjsTk('');
     setAppBpjsKes('');
+    setAppKtpPhotoUrl('');
+    setAppSelfiePhotoUrl('');
+    setAppCvResumeUrl('');
+    setAppEducationCertUrl('');
     setShowApplicantModal(true);
   };
 
@@ -430,7 +635,30 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
     setAppNpwp(app.npwp || '');
     setAppBpjsTk(app.bpjs_ketenagakerjaan || '');
     setAppBpjsKes(app.bpjs_kesehatan || '');
+    setAppKtpPhotoUrl(app.ktp_photo_url || '');
+    setAppSelfiePhotoUrl(app.selfie_photo_url || '');
+    setAppCvResumeUrl(app.cv_resume_url || '');
+    setAppEducationCertUrl(app.education_certificate_url || '');
     setShowApplicantModal(true);
+  };
+
+  const handleModalFileUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (url: string) => void
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Ukuran file maksimal 10 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setter(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveApplicant = async (e: React.FormEvent) => {
@@ -441,6 +669,87 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
     }
 
     try {
+      let finalKtp = appKtpPhotoUrl;
+      let finalSelfie = appSelfiePhotoUrl;
+      let finalCv = appCvResumeUrl;
+      let finalEdu = appEducationCertUrl;
+      let gdriveFolder = editingApplicant?.gdrive_folder_url || null;
+      let gdriveKtp = editingApplicant?.gdrive_ktp_url || null;
+      let gdriveSelfie = editingApplicant?.gdrive_selfie_url || null;
+      let gdriveCv = editingApplicant?.gdrive_cv_url || null;
+      let gdriveEdu = editingApplicant?.gdrive_education_url || null;
+
+      // Check if any files need uploading
+      const filesToUpload: Array<{ key: string; name: string; mime_type: string; base64: string }> = [];
+      const parseDataUrl = (dataUrl: string) => {
+        const matches = dataUrl.match(/^data:(.+?);base64,(.+)$/);
+        if (matches) {
+          return { mime_type: matches[1], base64: matches[2] };
+        }
+        return null;
+      };
+
+      if (appKtpPhotoUrl && appKtpPhotoUrl.startsWith('data:')) {
+        const parsed = parseDataUrl(appKtpPhotoUrl);
+        if (parsed) filesToUpload.push({ key: 'ktp', name: 'Foto_KTP.png', mime_type: parsed.mime_type, base64: parsed.base64 });
+      }
+      if (appSelfiePhotoUrl && appSelfiePhotoUrl.startsWith('data:')) {
+        const parsed = parseDataUrl(appSelfiePhotoUrl);
+        if (parsed) filesToUpload.push({ key: 'selfie', name: 'Pas_Foto.png', mime_type: parsed.mime_type, base64: parsed.base64 });
+      }
+      if (appCvResumeUrl && appCvResumeUrl.startsWith('data:')) {
+        const parsed = parseDataUrl(appCvResumeUrl);
+        if (parsed) filesToUpload.push({ key: 'cv', name: 'CV_Resume.pdf', mime_type: parsed.mime_type, base64: parsed.base64 });
+      }
+      if (appEducationCertUrl && appEducationCertUrl.startsWith('data:')) {
+        const parsed = parseDataUrl(appEducationCertUrl);
+        if (parsed) filesToUpload.push({ key: 'education', name: 'Ijazah.pdf', mime_type: parsed.mime_type, base64: parsed.base64 });
+      }
+
+      if (filesToUpload.length > 0) {
+        try {
+          const getApiUrl = () => {
+            return '/api/v1';
+          };
+          const apiUrl = getApiUrl();
+
+          const uploadRes = await fetch(`${apiUrl}/mpp/upload-applicant-documents`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              applicant_name: appFullName.trim(),
+              phone: appPhone.trim() || '08',
+              files: filesToUpload,
+            }),
+          });
+
+          if (uploadRes.ok) {
+            const uploadData = await uploadRes.json();
+            if (uploadData.success && uploadData.files) {
+              if (uploadData.folder_url) gdriveFolder = uploadData.folder_url;
+              if (uploadData.files.ktp) {
+                finalKtp = uploadData.files.ktp.url;
+                if (uploadData.files.ktp.source === 'gdrive' || uploadData.files.ktp.url.includes('drive.google.com')) gdriveKtp = uploadData.files.ktp.url;
+              }
+              if (uploadData.files.selfie) {
+                finalSelfie = uploadData.files.selfie.url;
+                if (uploadData.files.selfie.source === 'gdrive' || uploadData.files.selfie.url.includes('drive.google.com')) gdriveSelfie = uploadData.files.selfie.url;
+              }
+              if (uploadData.files.cv) {
+                finalCv = uploadData.files.cv.url;
+                if (uploadData.files.cv.source === 'gdrive' || uploadData.files.cv.url.includes('drive.google.com')) gdriveCv = uploadData.files.cv.url;
+              }
+              if (uploadData.files.education) {
+                finalEdu = uploadData.files.education.url;
+                if (uploadData.files.education.source === 'gdrive' || uploadData.files.education.url.includes('drive.google.com')) gdriveEdu = uploadData.files.education.url;
+              }
+            }
+          }
+        } catch (uploadErr) {
+          console.warn('Backend file upload fallback:', uploadErr);
+        }
+      }
+
       const payload: any = {
         full_name: appFullName.trim(),
         email: appEmail.trim().toLowerCase(),
@@ -469,6 +778,15 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
         npwp: appNpwp.trim() || null,
         bpjs_ketenagakerjaan: appBpjsTk.trim() || null,
         bpjs_kesehatan: appBpjsKes.trim() || null,
+        ktp_photo_url: finalKtp || null,
+        selfie_photo_url: finalSelfie || null,
+        cv_resume_url: finalCv || null,
+        education_certificate_url: finalEdu || null,
+        gdrive_folder_url: gdriveFolder,
+        gdrive_ktp_url: gdriveKtp,
+        gdrive_selfie_url: gdriveSelfie,
+        gdrive_cv_url: gdriveCv,
+        gdrive_education_url: gdriveEdu,
         updated_at: new Date().toISOString(),
       };
 
@@ -585,6 +903,7 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
         .update({
           full_name: cleanFullName,
           role: hireRole,
+          plain_password: defaultPassword,
           phone: hiringApplicant.phone?.trim() || null,
           is_active: true,
           leave_balance: 12,
@@ -1470,10 +1789,54 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                     <input
                       type="tel"
                       value={invitePhone}
-                      onChange={(e) => setInvitePhone(e.target.value)}
+                      onChange={(e) => setInvitePhone(e.target.value.replace(/[^0-9]/g, ''))}
                       placeholder="081234567890"
                       className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-sky-500"
                     />
+                  </div>
+                </div>
+
+                {/* Domain & URL Target Setting */}
+                <div className="p-3 bg-slate-900/60 rounded-xl border border-slate-800 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-semibold text-slate-300 flex items-center space-x-1.5">
+                      <Globe className="w-3.5 h-3.5 text-sky-400" />
+                      <span>Alamat Server / Domain Formulir</span>
+                    </label>
+                    <span className="text-[10px] text-emerald-400 font-mono">Bisa dibuka dari HP</span>
+                  </div>
+                  <input
+                    type="text"
+                    value={inviteBaseUrl}
+                    onChange={(e) => handleUpdateBaseUrl(e.target.value)}
+                    placeholder="http://192.168.0.108:5173"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-sky-500"
+                  />
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateBaseUrl('http://192.168.0.108:5173')}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                        inviteBaseUrl.includes('192.168.0.108')
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      📱 Wi-Fi Lokal (192.168.0.108:5173)
+                    </button>
+                    {import.meta.env.VITE_PUBLIC_APP_URL && (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateBaseUrl(import.meta.env.VITE_PUBLIC_APP_URL)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono transition-colors cursor-pointer ${
+                          inviteBaseUrl === import.meta.env.VITE_PUBLIC_APP_URL
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-800 text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        🌐 Domain Publik (.env)
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1502,17 +1865,49 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                   </div>
                   <h4 className="text-sm font-bold text-white">Tautan Undangan Berhasil Dibuat!</h4>
                   <p className="text-xs text-slate-300">
-                    Kandidat <span className="font-semibold text-sky-400">{inviteName}</span> dapat langsung mengisi biodata lengkap melalui tautan aman di bawah ini:
+                    Kandidat <span className="font-semibold text-sky-400">{inviteName}</span> ({inviteEmail}) dapat mengisi formulir dan mengunggah berkas melalui tautan resmi berikut:
                   </p>
                 </div>
 
-                <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 space-y-2">
-                  <span className="text-[10px] text-slate-400 block font-mono">Tautan Formulir Pelamar Mandiri:</span>
+                {/* QR Code and Mobile Direct Access */}
+                <div className="flex flex-col sm:flex-row items-center gap-4 bg-slate-900/80 p-4 rounded-2xl border border-slate-800">
+                  <div className="bg-white p-2.5 rounded-xl shrink-0 shadow-lg">
+                    <img 
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(generatedInviteLink || '')}`}
+                      alt="Scan QR Formulir Pelamar"
+                      className="w-24 h-24"
+                    />
+                  </div>
+                  <div className="text-left space-y-1.5 flex-1">
+                    <div className="flex items-center space-x-1.5 text-xs font-bold text-white">
+                      <QrCode className="w-4 h-4 text-emerald-400" />
+                      <span>Scan Langsung dari Kamera Smartphone</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      Buka kamera di smartphone Anda dan arahkan ke QR Code di samping untuk membuka formulir biodata pelamar secara instan.
+                    </p>
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10.5px] text-amber-300 space-y-1">
+                      <div className="flex items-center space-x-1.5 font-bold">
+                        <Smartphone className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span>Akses Smartphone Pelamar (Anti Connection Refused):</span>
+                      </div>
+                      <p className="text-slate-300 leading-relaxed pl-5">
+                        Alamat <code className="text-amber-300 font-bold">localhost</code> hanya dapat dibuka di komputer pengembang ini. Pada smartphone pelamar, gunakan IP Wi-Fi lokal <code className="text-emerald-400 font-bold">{detectedLanIp}:5173</code> (satu jaringan Wi-Fi) atau gunakan Domain Publik / Cloudflare Tunnel jika pelamar mengakses dari luar kantor via kuota 4G/5G.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-slate-900 rounded-xl border border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-slate-400 block font-mono">Tautan Formulir Pelamar Mandiri:</span>
+                    <span className="text-[10px] text-emerald-400 font-mono font-semibold">● Siap Diakses</span>
+                  </div>
                   <div className="flex items-center space-x-2">
                     <input
                       type="text"
                       readOnly
-                      value={generatedInviteLink}
+                      value={generatedInviteLink || ''}
                       className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-emerald-400 font-mono truncate focus:outline-none"
                     />
                     <button
@@ -1524,26 +1919,171 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                       <span>{copyFeedback ? 'Tersalin!' : 'Salin'}</span>
                     </button>
                   </div>
+                  
+                  {/* Quick Domain Switcher */}
+                  <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                    <div className="flex items-center justify-between flex-wrap gap-1.5">
+                      <span className="text-[10px] text-slate-400 font-semibold">Pilih Basis URL Tautan:</span>
+                      <div className="flex items-center space-x-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateBaseUrl(`http://${detectedLanIp}:5173`)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-mono transition-colors cursor-pointer flex items-center space-x-1 ${
+                            inviteBaseUrl.includes(detectedLanIp) ? 'bg-sky-600 text-white font-bold shadow' : 'bg-slate-800 text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          <span>📶 Wi-Fi LAN ({detectedLanIp}:5173)</span>
+                        </button>
+                        {detectedAppUrl && detectedAppUrl !== `http://${detectedLanIp}:5173` && (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateBaseUrl(detectedAppUrl)}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono transition-colors cursor-pointer ${
+                              inviteBaseUrl === detectedAppUrl ? 'bg-emerald-600 text-white font-bold' : 'bg-slate-800 text-slate-300 hover:text-white'
+                            }`}
+                          >
+                            <span>🌐 Domain Terdaftar</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowCustomUrlInput(!showCustomUrlInput)}
+                          className="px-2 py-1 rounded-lg text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer"
+                        >
+                          ✏️ Kustom / Tunnel
+                        </button>
+                      </div>
+                    </div>
+
+                    {showCustomUrlInput && (
+                      <div className="p-2.5 bg-slate-950 rounded-lg border border-slate-800 flex items-center space-x-2">
+                        <input
+                          type="text"
+                          placeholder="Contoh: https://domain-anda.com atau https://xxxx.trycloudflare.com"
+                          value={customBaseUrlInput}
+                          onChange={(e) => setCustomBaseUrlInput(e.target.value)}
+                          className="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (customBaseUrlInput.trim()) {
+                              handleUpdateBaseUrl(customBaseUrlInput.trim());
+                              setShowCustomUrlInput(false);
+                            }
+                          }}
+                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded cursor-pointer"
+                        >
+                          Terapkan
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex space-x-2">
-                  <a
-                    href={`mailto:${inviteEmail}?subject=Undangan Pengisian Formulir Pelamar - ${jobs.find(j => j.id === inviteJobId)?.job_title || 'PT Company'}&body=Halo ${inviteName},%0D%0A%0D%0ATerima kasih atas ketertarikan Anda melamar di perusahaan kami. Silakan lengkapi formulir biodata pribadi Anda melalui tautan resmi berikut:%0D%0A${generatedInviteLink}%0D%0A%0D%0ASalam hangat,%0D%0ATim HRD`}
-                    className="flex-1 py-2 px-3 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold text-center flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>Kirim via Email Client</span>
-                  </a>
+                {/* Status Pengiriman Email Otomatis via Gmail SMTP */}
+                {isSendingAutoEmail && (
+                  <div className="p-3 bg-sky-950/40 rounded-xl border border-sky-500/30 flex items-center space-x-2 text-xs text-sky-300">
+                    <Loader2 className="w-4 h-4 animate-spin text-sky-400 shrink-0" />
+                    <span>Sedang mengirim email otomatis via Gmail SMTP ke {inviteEmail}...</span>
+                  </div>
+                )}
 
-                  <a
-                    href={generatedInviteLink}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Uji Buka Form</span>
-                  </a>
+                {!isSendingAutoEmail && autoEmailResult?.success && (
+                  <div className="p-3 bg-emerald-950/40 rounded-xl border border-emerald-500/40 text-xs text-emerald-300 space-y-1">
+                    <div className="flex items-center space-x-1.5 font-bold text-emerald-400">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Email Undangan Berhasil Terkirim Otomatis!</span>
+                    </div>
+                    <p className="text-[11px] text-slate-300">
+                      Email surat undangan resmi dengan template HTML telah dikirimkan ke <strong>{inviteEmail}</strong> via Gmail SMTP.
+                    </p>
+                  </div>
+                )}
+
+                {!isSendingAutoEmail && autoEmailResult && !autoEmailResult.success && (
+                  <div className="p-3 bg-amber-950/40 rounded-xl border border-amber-500/40 text-xs text-amber-200 space-y-2">
+                    <div className="flex items-center space-x-1.5 font-bold text-amber-400">
+                      <AlertCircle className="w-4 h-4" />
+                      <span>Status Pengiriman Gmail SMTP</span>
+                    </div>
+                    <div className="text-[11px] text-slate-300 leading-relaxed">
+                      {autoEmailResult.needsAppPassword ? (
+                        <>
+                          Akun Google Anda menggunakan Verifikasi 2 Langkah sehingga memerlukan <strong>Sandi Aplikasi (App Password 16 digit)</strong>:
+                          <ol className="list-decimal pl-4 mt-1.5 space-y-1 text-[11px] text-amber-200">
+                            <li>Buka <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="underline font-bold text-amber-300 hover:text-white">myaccount.google.com/apppasswords</a></li>
+                            <li>Buat nama aplikasi "Sales Tracking"</li>
+                            <li>Salin 16 karakter sandi dan perbarui <code>SMTP_PASSWORD</code> di file <code>.env</code></li>
+                          </ol>
+                          <span className="block mt-2 text-[10.5px] text-slate-400">
+                            💡 <em>Sementara itu, klik tombol <strong>"Kirim via Gmail (Web)"</strong> di bawah untuk langsung membuka Gmail kandidat dengan 1-klik!</em>
+                          </span>
+                        </>
+                      ) : (
+                        <span>{autoEmailResult.message}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center space-x-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleSendAutoEmail()}
+                        disabled={isSendingAutoEmail}
+                        className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[10.5px] font-bold flex items-center space-x-1 transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Kirim Ulang SMTP</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <span className="text-[10px] text-slate-400 block font-semibold uppercase tracking-wider">Aksi Pengiriman Email Cepat:</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <a
+                      href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(inviteEmail)}&su=${encodeURIComponent(`Undangan Pengisian Formulir Pelamar - ${jobs.find(j => j.id === inviteJobId)?.job_title || 'PT Company'}`)}&body=${encodeURIComponent(`Halo ${inviteName},\n\nTerima kasih atas minat Anda melamar di perusahaan kami untuk posisi ${jobs.find(j => j.id === inviteJobId)?.job_title || 'Kandidat'}.\n\nSilakan mengisi biodata lengkap serta mengunggah berkas persyaratan (Foto KTP, Selfie, CV, Ijazah) melalui tautan resmi berikut:\n${generatedInviteLink}\n\n*Catatan: Tautan ini bersifat satu kali pakai (one-time link) dan akan otomatis terkunci setelah formulir berhasil dikirim.*\n\nSalam hangat,\nTim Rekrutmen & HRD`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="py-2.5 px-3 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center space-x-1.5 transition-colors cursor-pointer shadow-md shadow-red-600/20"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Kirim via Gmail (Web)</span>
+                    </a>
+
+                    <a
+                      href={`mailto:${inviteEmail}?subject=${encodeURIComponent(`Undangan Pengisian Formulir Pelamar - ${jobs.find(j => j.id === inviteJobId)?.job_title || 'PT Company'}`)}&body=${encodeURIComponent(`Halo ${inviteName},\n\nTerima kasih atas minat Anda melamar di perusahaan kami untuk posisi ${jobs.find(j => j.id === inviteJobId)?.job_title || 'Kandidat'}.\n\nSilakan mengisi biodata lengkap serta mengunggah berkas persyaratan (Foto KTP, Selfie, CV, Ijazah) melalui tautan resmi berikut:\n${generatedInviteLink}\n\n*Catatan: Tautan ini bersifat satu kali pakai (one-time link) dan akan otomatis terkunci setelah formulir berhasil dikirim.*\n\nSalam hangat,\nTim Rekrutmen & HRD`)}`}
+                      className="py-2.5 px-3 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold text-center flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Aplikasi Email (Mailto)</span>
+                    </a>
+                  </div>
+
+                  <div className="flex space-x-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fullMsg = `Halo ${inviteName},\n\nTerima kasih atas minat Anda melamar di perusahaan kami untuk posisi ${jobs.find(j => j.id === inviteJobId)?.job_title || 'Kandidat'}.\n\nSilakan mengisi biodata lengkap serta mengunggah berkas persyaratan (Foto KTP, Selfie, CV, Ijazah) melalui tautan resmi berikut:\n${generatedInviteLink}\n\n*Catatan: Tautan ini bersifat satu kali pakai (one-time link) dan akan otomatis terkunci setelah formulir berhasil dikirim.*\n\nSalam hangat,\nTim Rekrutmen & HRD`;
+                        navigator.clipboard.writeText(fullMsg);
+                        alert('Format pesan undangan dan tautan berhasil disalin ke clipboard! Anda dapat langsung menempelkannya ke WhatsApp pelamar.');
+                      }}
+                      className="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Salin Pesan Email / WhatsApp Lengkap</span>
+                    </button>
+
+                    <a
+                      href={generatedInviteLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded-xl text-xs font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Buka Form</span>
+                    </a>
+                  </div>
                 </div>
 
                 <div className="pt-3 border-t border-slate-800 flex justify-end">
@@ -1945,6 +2485,358 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                   </div>
                 </div>
               </div>
+
+              {/* Section 4: Berkas & Dokumen Unggahan Pelamar */}
+              <div className="p-4 bg-slate-900/60 rounded-2xl border border-slate-800 space-y-3">
+                <span className="text-xs font-bold text-purple-400 uppercase tracking-wider block">
+                  4. Berkas & Dokumen Pelamar (Unggahan)
+                </span>
+
+                {/* Google Drive Folder Banner */}
+                {selectedApplicant.gdrive_folder_url && (
+                  <div className="p-3 bg-gradient-to-r from-emerald-950/40 via-sky-950/40 to-slate-900 rounded-xl border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center space-x-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+                        <Folder className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="text-xs font-bold text-white flex items-center space-x-1.5">
+                          <span>Folder Google Drive Pelamar</span>
+                          <span className="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            Tersinkron
+                          </span>
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          Sales Tracking &gt; Recruitment &gt; {selectedApplicant.full_name}
+                        </span>
+                      </div>
+                    </div>
+                    <a
+                      href={selectedApplicant.gdrive_folder_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer shrink-0"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Buka Folder di GDrive</span>
+                    </a>
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Foto e-KTP */}
+                  <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-300 flex items-center space-x-1">
+                        <FileText className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Foto Kartu e-KTP</span>
+                      </span>
+                      {selectedApplicant.ktp_photo_url ? (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                          Tersedia
+                        </span>
+                      ) : (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded font-mono bg-slate-800 text-slate-500">
+                          Belum Diunggah
+                        </span>
+                      )}
+                    </div>
+                    {selectedApplicant.ktp_photo_url ? (
+                      <div className="space-y-2">
+                        <div 
+                          onClick={() => handlePreviewApplicantFile(selectedApplicant.ktp_photo_url!, 'Foto Kartu e-KTP', `eKTP_${selectedApplicant.full_name || 'Pelamar'}.png`)}
+                          className="relative group cursor-pointer overflow-hidden rounded-lg bg-black/40 border border-slate-800 hover:border-emerald-500/50 transition-all"
+                        >
+                          <img 
+                            src={selectedApplicant.ktp_photo_url} 
+                            alt="e-KTP" 
+                            className="h-28 w-full object-contain rounded-lg transition-transform group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-1.5 text-white text-xs font-semibold">
+                            <Eye className="w-4 h-4 text-emerald-400" />
+                            <span>Perbesar Foto</span>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewApplicantFile(selectedApplicant.ktp_photo_url!, 'Foto Kartu e-KTP', `eKTP_${selectedApplicant.full_name || 'Pelamar'}.png`)}
+                            className="w-full py-1.5 px-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Lihat / Perbesar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadApplicantFile(selectedApplicant.ktp_photo_url!, `eKTP_${selectedApplicant.full_name || 'Pelamar'}.png`)}
+                            className="w-full py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3 h-3 text-emerald-400" />
+                            <span>Unduh File</span>
+                          </button>
+                          {selectedApplicant.gdrive_ktp_url && (
+                            <a
+                              href={selectedApplicant.gdrive_ktp_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="col-span-2 py-1 px-2 bg-emerald-950/50 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-500/30 rounded-lg text-[9.5px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                            >
+                              <ExternalLink className="w-2.5 h-2.5 text-emerald-400" />
+                              <span>Buka File di Google Drive</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-slate-500 italic py-3 text-center">Pelamar belum mengunggah foto e-KTP</p>
+                    )}
+                  </div>
+
+                  {/* Foto Pas Foto / Selfie */}
+                  <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-300 flex items-center space-x-1">
+                        <Camera className="w-3.5 h-3.5 text-sky-400" />
+                        <span>Pas Foto / Selfie</span>
+                      </span>
+                      {selectedApplicant.selfie_photo_url ? (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded font-mono bg-sky-500/10 text-sky-400 border border-sky-500/30">
+                          Tersedia
+                        </span>
+                      ) : (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded font-mono bg-slate-800 text-slate-500">
+                          Belum Diunggah
+                        </span>
+                      )}
+                    </div>
+                    {selectedApplicant.selfie_photo_url ? (
+                      <div className="space-y-2">
+                        <div 
+                          onClick={() => handlePreviewApplicantFile(selectedApplicant.selfie_photo_url!, 'Pas Foto / Selfie', `Selfie_${selectedApplicant.full_name || 'Pelamar'}.png`)}
+                          className="relative group cursor-pointer overflow-hidden rounded-lg bg-black/40 border border-slate-800 hover:border-sky-500/50 transition-all"
+                        >
+                          <img 
+                            src={selectedApplicant.selfie_photo_url} 
+                            alt="Pas Foto" 
+                            className="h-28 w-full object-contain rounded-lg transition-transform group-hover:scale-105"
+                          />
+                          <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-1.5 text-white text-xs font-semibold">
+                            <Eye className="w-4 h-4 text-sky-400" />
+                            <span>Perbesar Foto</span>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewApplicantFile(selectedApplicant.selfie_photo_url!, 'Pas Foto / Selfie', `Selfie_${selectedApplicant.full_name || 'Pelamar'}.png`)}
+                            className="w-full py-1.5 px-2 bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/30 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Lihat / Perbesar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadApplicantFile(selectedApplicant.selfie_photo_url!, `Selfie_${selectedApplicant.full_name || 'Pelamar'}.png`)}
+                            className="w-full py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3 h-3 text-sky-400" />
+                            <span>Unduh File</span>
+                          </button>
+                          {selectedApplicant.gdrive_selfie_url && (
+                            <a
+                              href={selectedApplicant.gdrive_selfie_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="col-span-2 py-1 px-2 bg-sky-950/50 hover:bg-sky-900/50 text-sky-300 border border-sky-500/30 rounded-lg text-[9.5px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                            >
+                              <ExternalLink className="w-2.5 h-2.5 text-sky-400" />
+                              <span>Buka File di Google Drive</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-slate-500 italic py-3 text-center">Pelamar belum mengunggah pas foto</p>
+                    )}
+                  </div>
+
+                  {/* CV / Resume */}
+                  <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-300 flex items-center space-x-1">
+                        <Paperclip className="w-3.5 h-3.5 text-purple-400" />
+                        <span>Curriculum Vitae (CV)</span>
+                      </span>
+                      {selectedApplicant.cv_resume_url ? (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded font-mono bg-purple-500/10 text-purple-400 border border-purple-500/30">
+                          Tersedia
+                        </span>
+                      ) : (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded font-mono bg-slate-800 text-slate-500">
+                          Belum Diunggah
+                        </span>
+                      )}
+                    </div>
+                    {selectedApplicant.cv_resume_url ? (
+                      <div className="space-y-2">
+                        {selectedApplicant.cv_resume_url.startsWith('data:image') ? (
+                          <div 
+                            onClick={() => handlePreviewApplicantFile(selectedApplicant.cv_resume_url!, 'Dokumen CV / Resume', `CV_${selectedApplicant.full_name || 'Pelamar'}.png`)}
+                            className="relative group cursor-pointer overflow-hidden rounded-lg bg-black/40 border border-slate-800 hover:border-purple-500/50 transition-all"
+                          >
+                            <img 
+                              src={selectedApplicant.cv_resume_url} 
+                              alt="CV Preview" 
+                              className="h-28 w-full object-contain rounded-lg transition-transform group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-1.5 text-white text-xs font-semibold">
+                              <Eye className="w-4 h-4 text-purple-400" />
+                              <span>Klik untuk Membaca CV</span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div 
+                            onClick={() => handlePreviewApplicantFile(selectedApplicant.cv_resume_url!, 'Dokumen CV / Resume (PDF)', `CV_${selectedApplicant.full_name || 'Pelamar'}.pdf`)}
+                            className="h-28 w-full rounded-lg bg-purple-950/20 border border-purple-500/30 flex flex-col items-center justify-center p-3 text-center cursor-pointer hover:bg-purple-950/30 transition-all group"
+                          >
+                            <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300 mb-1.5 group-hover:scale-110 transition-transform">
+                              <FileText className="w-5 h-5" />
+                            </div>
+                            <span className="text-xs font-bold text-white">Dokumen PDF Terunggah</span>
+                            <span className="text-[10px] text-purple-300">Klik untuk membaca langsung</span>
+                          </div>
+                        )}
+                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewApplicantFile(
+                              selectedApplicant.cv_resume_url!,
+                              'Dokumen CV / Resume',
+                              selectedApplicant.cv_resume_url!.includes('pdf') ? `CV_${selectedApplicant.full_name || 'Pelamar'}.pdf` : `CV_${selectedApplicant.full_name || 'Pelamar'}.png`
+                            )}
+                            className="w-full py-1.5 px-2 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Buka / Baca CV</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadApplicantFile(
+                              selectedApplicant.cv_resume_url!,
+                              selectedApplicant.cv_resume_url!.includes('pdf') ? `CV_${selectedApplicant.full_name || 'Pelamar'}.pdf` : `CV_${selectedApplicant.full_name || 'Pelamar'}.png`
+                            )}
+                            className="w-full py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3 h-3 text-purple-400" />
+                            <span>Unduh PDF</span>
+                          </button>
+                          {selectedApplicant.gdrive_cv_url && (
+                            <a
+                              href={selectedApplicant.gdrive_cv_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="col-span-2 py-1 px-2 bg-purple-950/50 hover:bg-purple-900/50 text-purple-300 border border-purple-500/30 rounded-lg text-[9.5px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                            >
+                              <ExternalLink className="w-2.5 h-2.5 text-purple-400" />
+                              <span>Buka File di Google Drive</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-slate-500 italic py-3 text-center">Pelamar belum mengunggah dokumen CV</p>
+                    )}
+                  </div>
+
+                  {/* Ijazah / Sertifikat */}
+                  <div className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold text-slate-300 flex items-center space-x-1">
+                        <Briefcase className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Ijazah / Sertifikat</span>
+                      </span>
+                      {selectedApplicant.education_certificate_url ? (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded font-mono bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                          Tersedia
+                        </span>
+                      ) : (
+                        <span className="text-[9.5px] px-1.5 py-0.5 rounded font-mono bg-slate-800 text-slate-500">
+                          Belum Diunggah
+                        </span>
+                      )}
+                    </div>
+                    {selectedApplicant.education_certificate_url ? (
+                      <div className="space-y-2">
+                        {selectedApplicant.education_certificate_url.startsWith('data:image') ? (
+                          <div 
+                            onClick={() => handlePreviewApplicantFile(selectedApplicant.education_certificate_url!, 'Dokumen Ijazah / Sertifikat', `Ijazah_${selectedApplicant.full_name || 'Pelamar'}.png`)}
+                            className="relative group cursor-pointer overflow-hidden rounded-lg bg-black/40 border border-slate-800 hover:border-amber-500/50 transition-all"
+                          >
+                            <img 
+                              src={selectedApplicant.education_certificate_url} 
+                              alt="Ijazah Preview" 
+                              className="h-28 w-full object-contain rounded-lg transition-transform group-hover:scale-105"
+                            />
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-1.5 text-white text-xs font-semibold">
+                              <Eye className="w-4 h-4 text-amber-400" />
+                              <span>Klik untuk Membaca Ijazah</span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div 
+                            onClick={() => handlePreviewApplicantFile(selectedApplicant.education_certificate_url!, 'Dokumen Ijazah (PDF)', `Ijazah_${selectedApplicant.full_name || 'Pelamar'}.pdf`)}
+                            className="h-28 w-full rounded-lg bg-amber-950/20 border border-amber-500/30 flex flex-col items-center justify-center p-3 text-center cursor-pointer hover:bg-amber-950/30 transition-all group"
+                          >
+                            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 mb-1.5 group-hover:scale-110 transition-transform">
+                              <FileText className="w-5 h-5" />
+                            </div>
+                            <span className="text-xs font-bold text-white">Dokumen Ijazah Terunggah</span>
+                            <span className="text-[10px] text-amber-300">Klik untuk membaca langsung</span>
+                          </div>
+                        )}
+                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewApplicantFile(
+                              selectedApplicant.education_certificate_url!,
+                              'Dokumen Ijazah / Sertifikat',
+                              selectedApplicant.education_certificate_url!.includes('pdf') ? `Ijazah_${selectedApplicant.full_name || 'Pelamar'}.pdf` : `Ijazah_${selectedApplicant.full_name || 'Pelamar'}.png`
+                            )}
+                            className="w-full py-1.5 px-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Buka / Baca Ijazah</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadApplicantFile(
+                              selectedApplicant.education_certificate_url!,
+                              selectedApplicant.education_certificate_url!.includes('pdf') ? `Ijazah_${selectedApplicant.full_name || 'Pelamar'}.pdf` : `Ijazah_${selectedApplicant.full_name || 'Pelamar'}.png`
+                            )}
+                            className="w-full py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                          >
+                            <Download className="w-3 h-3 text-amber-400" />
+                            <span>Unduh Berkas</span>
+                          </button>
+                          {selectedApplicant.gdrive_education_url && (
+                            <a
+                              href={selectedApplicant.gdrive_education_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="col-span-2 py-1 px-2 bg-amber-950/50 hover:bg-amber-900/50 text-amber-300 border border-amber-500/30 rounded-lg text-[9.5px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer"
+                            >
+                              <ExternalLink className="w-2.5 h-2.5 text-amber-400" />
+                              <span>Buka File di Google Drive</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-slate-500 italic py-3 text-center">Pelamar belum mengunggah ijazah</p>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="pt-3 border-t border-slate-800 flex justify-between items-center">
@@ -2050,6 +2942,18 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                 <CreditCard className="w-3.5 h-3.5" />
                 <span>4. Payroll & BPJS</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setApplicantModalTab('documents')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer ${
+                  applicantModalTab === 'documents'
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>5. Berkas & Dokumen</span>
+              </button>
             </div>
 
             <form onSubmit={handleSaveApplicant} className="flex-1 overflow-y-auto mt-4 pr-1 space-y-4">
@@ -2129,7 +3033,7 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                         type="tel"
                         required
                         value={appPhone}
-                        onChange={(e) => setAppPhone(e.target.value)}
+                        onChange={(e) => setAppPhone(e.target.value.replace(/[^0-9]/g, ''))}
                         placeholder="081234567890"
                         className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
                       />
@@ -2307,7 +3211,7 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                       type="text"
                       maxLength={10}
                       value={appPostalCode}
-                      onChange={(e) => setAppPostalCode(e.target.value)}
+                      onChange={(e) => setAppPostalCode(e.target.value.replace(/[^0-9]/g, ''))}
                       placeholder="40264"
                       className="w-40 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
                     />
@@ -2331,7 +3235,7 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                         <input
                           type="tel"
                           value={appEmergPhone}
-                          onChange={(e) => setAppEmergPhone(e.target.value)}
+                          onChange={(e) => setAppEmergPhone(e.target.value.replace(/[^0-9]/g, ''))}
                           placeholder="081xxxxxxx"
                           className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
                         />
@@ -2435,6 +3339,173 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                 </div>
               )}
 
+              {/* TAB 5: BERKAS & DOKUMEN UNGGAHAN */}
+              {applicantModalTab === 'documents' && (
+                <div className="space-y-4">
+                  <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-purple-300 text-xs">
+                    💡 Anda dapat mengunggah berkas kandidat (JPG, PNG, atau PDF). Berkas ini akan tersimpan rapi dan dapat ditinjau oleh HRD kapan saja.
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* 1. Foto Kartu e-KTP */}
+                    <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-200 flex items-center space-x-1.5">
+                          <FileText className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Foto Kartu e-KTP</span>
+                        </span>
+                        {appKtpPhotoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setAppKtpPhotoUrl('')}
+                            className="text-[10px] text-rose-400 hover:underline cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                      {appKtpPhotoUrl ? (
+                        <div className="space-y-2">
+                          <img src={appKtpPhotoUrl} alt="e-KTP" className="h-28 w-full object-contain rounded-lg bg-black/40 border border-slate-800" />
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewApplicantFile(appKtpPhotoUrl, 'Foto e-KTP', 'eKTP.png')}
+                            className="w-full py-1 text-center bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-semibold cursor-pointer"
+                          >
+                            Lihat Fullsize
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="border-2 border-dashed border-slate-800 hover:border-emerald-500/50 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer bg-slate-950/40 text-center">
+                          <Upload className="w-5 h-5 text-slate-500 mb-1" />
+                          <span className="text-[11px] font-semibold text-slate-300">Unggah Foto e-KTP</span>
+                          <span className="text-[9.5px] text-slate-500">Maksimal 10MB (JPG/PNG)</span>
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => handleModalFileUpload(e, setAppKtpPhotoUrl)} />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* 2. Pas Foto / Selfie */}
+                    <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-200 flex items-center space-x-1.5">
+                          <Camera className="w-3.5 h-3.5 text-sky-400" />
+                          <span>Pas Foto / Selfie</span>
+                        </span>
+                        {appSelfiePhotoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setAppSelfiePhotoUrl('')}
+                            className="text-[10px] text-rose-400 hover:underline cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                      {appSelfiePhotoUrl ? (
+                        <div className="space-y-2">
+                          <img src={appSelfiePhotoUrl} alt="Selfie" className="h-28 w-full object-contain rounded-lg bg-black/40 border border-slate-800" />
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewApplicantFile(appSelfiePhotoUrl, 'Pas Foto', 'Selfie.png')}
+                            className="w-full py-1 text-center bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-semibold cursor-pointer"
+                          >
+                            Lihat Fullsize
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="border-2 border-dashed border-slate-800 hover:border-sky-500/50 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer bg-slate-950/40 text-center">
+                          <Camera className="w-5 h-5 text-slate-500 mb-1" />
+                          <span className="text-[11px] font-semibold text-slate-300">Unggah Pas Foto</span>
+                          <span className="text-[9.5px] text-slate-500">Maksimal 10MB (JPG/PNG)</span>
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => handleModalFileUpload(e, setAppSelfiePhotoUrl)} />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* 3. CV / Resume */}
+                    <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-200 flex items-center space-x-1.5">
+                          <Paperclip className="w-3.5 h-3.5 text-purple-400" />
+                          <span>Dokumen CV (PDF/Gambar)</span>
+                        </span>
+                        {appCvResumeUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setAppCvResumeUrl('')}
+                            className="text-[10px] text-rose-400 hover:underline cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                      {appCvResumeUrl ? (
+                        <div className="space-y-2">
+                          <div className="p-3 bg-purple-950/30 rounded-lg text-center border border-purple-500/30">
+                            <span className="text-xs text-purple-300 font-semibold block">Dokumen CV Terunggah</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewApplicantFile(appCvResumeUrl, 'CV Resume', 'CV.pdf')}
+                            className="w-full py-1 text-center bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-semibold cursor-pointer"
+                          >
+                            Buka / Baca CV
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="border-2 border-dashed border-slate-800 hover:border-purple-500/50 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer bg-slate-950/40 text-center">
+                          <Paperclip className="w-5 h-5 text-slate-500 mb-1" />
+                          <span className="text-[11px] font-semibold text-slate-300">Pilih Berkas CV</span>
+                          <span className="text-[9.5px] text-slate-500">PDF atau Gambar (Maks 10MB)</span>
+                          <input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => handleModalFileUpload(e, setAppCvResumeUrl)} />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* 4. Ijazah / Sertifikat */}
+                    <div className="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-200 flex items-center space-x-1.5">
+                          <Briefcase className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Ijazah / Sertifikat</span>
+                        </span>
+                        {appEducationCertUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setAppEducationCertUrl('')}
+                            className="text-[10px] text-rose-400 hover:underline cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                      {appEducationCertUrl ? (
+                        <div className="space-y-2">
+                          <div className="p-3 bg-amber-950/30 rounded-lg text-center border border-amber-500/30">
+                            <span className="text-xs text-amber-300 font-semibold block">Ijazah Terunggah</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handlePreviewApplicantFile(appEducationCertUrl, 'Ijazah', 'Ijazah.pdf')}
+                            className="w-full py-1 text-center bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[10px] font-semibold cursor-pointer"
+                          >
+                            Buka Ijazah
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="border-2 border-dashed border-slate-800 hover:border-amber-500/50 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer bg-slate-950/40 text-center">
+                          <Upload className="w-5 h-5 text-slate-500 mb-1" />
+                          <span className="text-[11px] font-semibold text-slate-300">Pilih Berkas Ijazah</span>
+                          <span className="text-[9.5px] text-slate-500">PDF atau Gambar (Maks 10MB)</span>
+                          <input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => handleModalFileUpload(e, setAppEducationCertUrl)} />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="pt-3 border-t border-slate-800 flex justify-end space-x-2">
                 <button
                   type="button"
@@ -2451,6 +3522,88 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 6: PREVIEW BERKAS / LIGHTBOX VIEWER UNTUK BERKAS PELAMAR            */}
+      {/* ========================================================================= */}
+      {filePreview?.isOpen && (
+        <div className="fixed inset-0 z-[70] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="glass-panel w-full max-w-4xl p-5 rounded-3xl border border-slate-700 shadow-2xl flex flex-col max-h-[94vh]">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800 shrink-0">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-400">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">{filePreview.title}</h3>
+                  <p className="text-xs text-slate-400 font-mono truncate max-w-sm">{filePreview.fileName}</p>
+                </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenApplicantFileInNewTab(filePreview.url)}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition-colors cursor-pointer flex items-center space-x-1.5"
+                  title="Buka di Tab Baru"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Tab Baru</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadApplicantFile(filePreview.url, filePreview.fileName)}
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer flex items-center space-x-1.5 shadow-md shadow-emerald-600/20"
+                  title="Unduh Berkas"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Unduh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilePreview(null)}
+                  className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto p-4 flex items-center justify-center min-h-[50vh]">
+              {filePreview.type === 'image' && (
+                <img 
+                  src={filePreview.url} 
+                  alt={filePreview.title} 
+                  className="max-w-full max-h-[75vh] object-contain rounded-xl shadow-2xl bg-black/40 border border-slate-800"
+                />
+              )}
+
+              {filePreview.type === 'pdf' && (
+                <div className="w-full h-[75vh] rounded-xl overflow-hidden bg-slate-900 border border-slate-800">
+                  <iframe 
+                    src={filePreview.url} 
+                    title={filePreview.title} 
+                    className="w-full h-full border-none"
+                  />
+                </div>
+              )}
+
+              {filePreview.type === 'other' && (
+                <div className="text-center p-8 space-y-3">
+                  <FileText className="w-12 h-12 text-slate-500 mx-auto" />
+                  <p className="text-sm text-slate-300">Format berkas dapat langsung diunduh ke komputer.</p>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadApplicantFile(filePreview.url, filePreview.fileName)}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl"
+                  >
+                    Unduh Berkas Sekarang
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

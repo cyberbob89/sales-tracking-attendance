@@ -22,6 +22,12 @@ type Config struct {
 	VoipServerSipPort   string
 	VoipServerAmiPort   string
 	VoipServerHttpPort  string
+	SMTPHost            string
+	SMTPPort            string
+	SMTPUser            string
+	SMTPPassword        string
+	SMTPFromEmail       string
+	SMTPFromName        string
 }
 
 func LoadConfig() (*Config, error) {
@@ -50,6 +56,12 @@ func LoadConfig() (*Config, error) {
 		VoipServerSipPort:  getEnv("VOIP_SERVER_SIP_PORT", "5060"),
 		VoipServerAmiPort:  getEnv("VOIP_SERVER_AMI_PORT", "5038"),
 		VoipServerHttpPort: getEnv("VOIP_SERVER_HTTP_PORT", "8089"),
+		SMTPHost:           getEnv("SMTP_HOST", "smtp.gmail.com"),
+		SMTPPort:           getEnv("SMTP_PORT", "587"),
+		SMTPUser:           getEnv("SMTP_USER", "bob.bobs8919@gmail.com"),
+		SMTPPassword:       getEnv("SMTP_PASSWORD", "Sandi208906*"),
+		SMTPFromEmail:      getEnv("SMTP_FROM_EMAIL", "bob.bobs8919@gmail.com"),
+		SMTPFromName:       getEnv("SMTP_FROM_NAME", "Tim HRD & Rekrutmen"),
 	}
 
 	return cfg, nil

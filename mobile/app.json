@@ -33,7 +33,8 @@
           "locationAlwaysAndWhenInUsePermission": "Aplikasi Sales Tracking memerlukan akses GPS untuk memverifikasi lokasi presensi Anda di toko cabang penempatan."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "@react-native-community/datetimepicker"
     ]
   }
 }

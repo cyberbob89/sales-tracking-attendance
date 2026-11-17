@@ -96,16 +96,22 @@ export const LeaveManagement: React.FC = () => {
     setTimeout(() => setSuccessMessage(null), 3500);
   };
 
-  // Determine if current user can approve a given leave request based on hierarchy
-  const canUserApprove = useCallback((item: LeaveRequestItem) => {
-    if (!user || item.status !== 'pending') return false;
+  // Check if an item is within the current user's approver scope (regardless of status)
+  const isItemInApproverScope = useCallback((item: LeaveRequestItem) => {
+    if (!user) return false;
     if (item.user_id === user.id) return false; // Cannot approve own request
     if (user.role === 'admin') return true; // Administrator can approve any request
     if (user.role === 'team_leader') {
-      return item.designated_approver_id === user.id || teamMemberIds.includes(item.user_id);
+      return item.designated_approver_id === user.id || teamMemberIds.includes(item.user_id) || item.approved_by === user.id;
     }
     return false;
   }, [user, teamMemberIds]);
+
+  // Determine if current user can approve a given leave request based on hierarchy (must be pending)
+  const canUserApprove = useCallback((item: LeaveRequestItem) => {
+    if (!user || item.status !== 'pending') return false;
+    return isItemInApproverScope(item);
+  }, [user, isItemInApproverScope]);
 
   // Load Data
   const loadData = useCallback(async () => {
@@ -387,7 +393,7 @@ export const LeaveManagement: React.FC = () => {
     return requests.filter((r) => {
       // 1. Hierarchy View Scope Filtering
       if (viewScope === 'inbox') {
-        if (!canUserApprove(r)) return false;
+        if (!isItemInApproverScope(r)) return false;
       } else if (viewScope === 'my') {
         if (r.user_id !== user?.id) return false;
       } else {
@@ -405,7 +411,7 @@ export const LeaveManagement: React.FC = () => {
       const matchesStatus = statusFilter === 'all' || r.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
-  }, [requests, searchQuery, statusFilter, viewScope, canUserApprove, user]);
+  }, [requests, searchQuery, statusFilter, viewScope, isItemInApproverScope, user]);
 
   const getLeaveTypeBadge = (type: string) => {
     switch (type) {

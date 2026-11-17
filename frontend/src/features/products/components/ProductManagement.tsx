@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { supabase } from '../../../lib/supabase';
+import { formatNominalInput, parseNominalInput } from '../../../lib/formatters';
 
 interface Variant {
   id: string;
@@ -1254,13 +1255,12 @@ export const ProductManagement: React.FC = () => {
                   <div className="relative">
                     <span className="absolute left-3 top-2 text-xs font-mono text-emerald-400 font-bold">Rp</span>
                     <input 
-                      type="number" 
+                      type="text"
+                      inputMode="numeric"
                       required
-                      min="1000"
-                      step="1000"
-                      value={variantPrice}
-                      onChange={(e) => setVariantPrice(Number(e.target.value))}
-                      placeholder="799000"
+                      value={variantPrice ? formatNominalInput(variantPrice) : ''}
+                      onChange={(e) => setVariantPrice(parseNominalInput(e.target.value))}
+                      placeholder="Contoh: 799.000"
                       className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-emerald-300 font-mono font-bold focus:outline-none focus:border-emerald-500"
                     />
                   </div>
@@ -1565,12 +1565,12 @@ export const ProductManagement: React.FC = () => {
                 <div className="relative">
                   <span className="absolute left-3 top-2.5 text-xs font-mono text-emerald-400 font-bold">Rp</span>
                   <input 
-                    type="number" 
+                    type="text"
+                    inputMode="numeric"
                     required
-                    min="1000"
-                    step="1000"
-                    value={editVariantPrice}
-                    onChange={(e) => setEditVariantPrice(Number(e.target.value))}
+                    value={editVariantPrice ? formatNominalInput(editVariantPrice) : ''}
+                    onChange={(e) => setEditVariantPrice(parseNominalInput(e.target.value))}
+                    placeholder="Contoh: 1.500.000"
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-emerald-300 font-mono font-bold focus:outline-none focus:border-emerald-500"
                   />
                 </div>
@@ -1690,13 +1690,12 @@ export const ProductManagement: React.FC = () => {
                 <div className="relative">
                   <span className="absolute left-3 top-2.5 text-xs font-mono text-emerald-400 font-bold">Rp</span>
                   <input 
-                    type="number" 
+                    type="text"
+                    inputMode="numeric"
                     required
-                    min="1000"
-                    step="1000"
-                    value={newVariantPrice}
-                    onChange={(e) => setNewVariantPrice(Number(e.target.value))}
-                    placeholder="7500000"
+                    value={newVariantPrice ? formatNominalInput(newVariantPrice) : ''}
+                    onChange={(e) => setNewVariantPrice(parseNominalInput(e.target.value))}
+                    placeholder="Contoh: 7.500.000"
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-emerald-300 font-mono font-bold focus:outline-none focus:border-emerald-500"
                   />
                 </div>

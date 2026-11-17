@@ -237,6 +237,23 @@ export const SalesConsolidationScreen: React.FC<SalesConsolidationScreenProps> =
 
       setTargetNominal(Number(targetData?.target_nominal) || 0);
 
+      // Resolve store-specific / channel-specific variant prices via RPC
+      const { data: storePrices } = await supabase.rpc('get_store_variant_prices', { p_store_id: storeId });
+      if (storePrices && Array.isArray(storePrices) && storePrices.length > 0) {
+        const priceMap: Record<string, number> = {};
+        storePrices.forEach((sp: any) => {
+          if (sp.variant_id && sp.effective_price !== undefined) {
+            priceMap[sp.variant_id] = Number(sp.effective_price);
+          }
+        });
+        setVariants((prev) =>
+          prev.map((v) => ({
+            ...v,
+            price: priceMap[v.id] !== undefined ? priceMap[v.id] : v.price,
+          }))
+        );
+      }
+
       // Fetch Daily Transactions for current active month
       const startOfMonth = `${currentYear}-${String(currentMonth).padStart(2, '0')}-01`;
       const lastDay = new Date(currentYear, currentMonth, 0).getDate();

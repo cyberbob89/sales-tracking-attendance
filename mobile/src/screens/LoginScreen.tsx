@@ -76,7 +76,32 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         full_name: profile?.full_name || userEmail.split('@')[0],
         role: (profile?.role as any) || (targetEmail.includes('admin') ? 'admin' : targetEmail.includes('tl') ? 'team_leader' : 'sales'),
         leave_balance: profile?.leave_balance || 12,
+        base_face_photo_url: profile?.base_face_photo_url || null,
+        avatar_url: profile?.avatar_url || null,
+        phone: profile?.phone || '',
+        plain_password: profile?.plain_password || '',
       };
+
+      // Check account active and not deleted
+      if (!profile || profile.is_active === false || profile.deleted_at) {
+        await supabase.auth.signOut();
+        throw new Error('Akun Anda telah dinonaktifkan atau dihapus oleh Administrator.');
+      }
+
+      // Check RBAC Platform Permission: Mobile Login
+      const checkRole = userProfile.role || 'sales';
+      const { data: mobPerm } = await supabase
+        .from('role_menu_permissions')
+        .select('can_view')
+        .eq('role', checkRole)
+        .eq('menu_id', 'login_mobile')
+        .maybeSingle();
+
+      if (mobPerm && mobPerm.can_view === false) {
+        await supabase.auth.signOut();
+        const roleLabel = checkRole === 'sales' ? 'Sales Lapangan' : checkRole === 'team_leader' ? 'Team Leader' : checkRole;
+        throw new Error(`Akses ditolak: Akun role ${roleLabel} tidak diizinkan login melalui Mobile App. Silakan gunakan Web Admin atau hubungi Administrator.`);
+      }
 
       await AsyncStorage.setItem('user_session', JSON.stringify(userProfile));
       onLoginSuccess(userProfile);
@@ -208,13 +233,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
               <TouchableOpacity
                 style={[styles.demoCard, { borderColor: '#8b5cf6' }]}
-                onPress={() => handleQuickDemo('tl1@gmail.com')}
+                onPress={() => handleQuickDemo('tl@gmail.com')}
               >
                 <View style={styles.demoHeader}>
                   <Text style={[styles.demoRole, { color: '#8b5cf6' }]}>TEAM LEADER</Text>
                   <Ionicons name="people" size={14} color="#8b5cf6" />
                 </View>
-                <Text style={styles.demoEmail}>tl1@gmail.com</Text>
+                <Text style={styles.demoEmail}>tl@gmail.com</Text>
                 <Text style={styles.demoDesc}>Team Leader 1</Text>
               </TouchableOpacity>
             </View>

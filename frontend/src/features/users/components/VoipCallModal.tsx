@@ -41,7 +41,10 @@ const DTMF_FREQS: Record<string, [number, number]> = {
   '*': [941, 1209], '0': [941, 1336], '#': [941, 1477],
 };
 
-const BACKEND_BASE_URL = 'http://localhost:8080/api/v1/voip';
+const getVoipBackendUrl = () => {
+  return '/api/v1/voip';
+};
+const BACKEND_BASE_URL = getVoipBackendUrl();
 
 export const VoipCallModal: React.FC<VoipCallModalProps> = ({
   isOpen,

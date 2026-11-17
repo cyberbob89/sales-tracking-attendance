@@ -58,6 +58,7 @@ export async function fetchUserReimbursements(userId: string): Promise<Reimburse
       designated_approver_id: c.designated_approver_id,
       designated_approver_name: c.designated_approver?.full_name,
       approved_by_name: c.approver?.full_name,
+      approved_at: c.approved_at,
       rejection_reason: c.rejection_reason,
       created_at: c.created_at,
     }));
@@ -117,6 +118,7 @@ export async function fetchInboxReimbursements(
         designated_approver_id: c.designated_approver_id,
         designated_approver_name: c.designated_approver?.full_name,
         approved_by_name: c.approver?.full_name,
+        approved_at: c.approved_at,
         rejection_reason: c.rejection_reason,
         created_at: c.created_at,
       }));

@@ -9,6 +9,7 @@ export interface FocusProductSetting {
   target_nominal: number;
   reward_type: 'per_unit' | 'fixed_bonus';
   reward_amount: number;
+  max_reward_amount?: number | null;
   start_date: string;
   end_date: string;
   description?: string | null;
@@ -47,6 +48,9 @@ export interface FocusProductAchievement {
   is_target_reached: boolean;
   reward_type: 'per_unit' | 'fixed_bonus';
   reward_amount: number;
+  max_reward_amount?: number | null;
   earned_incentive: number;
+  raw_earned_incentive?: number;
+  is_capped?: boolean;
 }
 

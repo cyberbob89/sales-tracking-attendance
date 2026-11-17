@@ -279,11 +279,19 @@ export const PayrollCalculationTab: React.FC = () => {
             const isNominalReached = targetNominal > 0 ? actualOmset >= targetNominal : true;
 
             if (isQtyReached && isNominalReached) {
+              let progEarned = 0;
               if (prog.reward_type === 'per_unit') {
-                userFocusIncentive += actualQty * Number(prog.reward_amount);
+                progEarned = actualQty * Number(prog.reward_amount);
               } else {
-                userFocusIncentive += Number(prog.reward_amount);
+                progEarned = Number(prog.reward_amount);
               }
+
+              const maxCap = prog.max_reward_amount ? Number(prog.max_reward_amount) : 0;
+              if (maxCap > 0 && progEarned > maxCap) {
+                progEarned = maxCap;
+              }
+
+              userFocusIncentive += progEarned;
             }
           });
         }

@@ -71,29 +71,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         .eq('id', session.user.id)
         .single();
 
-      if (profError || !profile) {
-        // Fallback to user_metadata if profile row is not yet fetched
-        const userMeta = session.user.user_metadata || {};
-        const fallbackProfile: UserProfile = {
-          id: session.user.id,
-          email: session.user.email || '',
-          full_name: userMeta.full_name || session.user.email?.split('@')[0] || 'User',
-          role: (userMeta.role as UserRole) || 'sales',
-          avatar_url: `https://api.dicebear.com/7.x/avataaars/svg?seed=${session.user.id}`,
-          is_active: true,
-        };
-
-        localStorage.setItem('auth_token', session.access_token);
-        set({
-          user: fallbackProfile,
-          token: session.access_token,
-          isAuthenticated: true,
-          isLoading: false,
-        });
-        return;
-      }
-
-      if (profile.is_active === false) {
+      if (profError || !profile || profile.is_active === false || profile.deleted_at !== null) {
         await supabase.auth.signOut();
         localStorage.removeItem('auth_token');
         set({
@@ -101,7 +79,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           token: null,
           isAuthenticated: false,
           isLoading: false,
-          error: 'Akun Anda dinonaktifkan oleh administrator.',
+          error: 'Akun Anda telah dinonaktifkan atau dihapus oleh Administrator.',
+        });
+        return;
+      }
+
+      // Check RBAC Platform Permission: Web Login
+      const checkRole = profile.role || 'sales';
+      const { data: webPerm } = await supabase
+        .from('role_menu_permissions')
+        .select('can_view')
+        .eq('role', checkRole)
+        .eq('menu_id', 'login_web')
+        .maybeSingle();
+
+      if (webPerm && webPerm.can_view === false) {
+        await supabase.auth.signOut();
+        localStorage.removeItem('auth_token');
+        const roleLabel = checkRole === 'sales' ? 'Sales Lapangan' : checkRole === 'team_leader' ? 'Team Leader' : checkRole;
+        set({
+          user: null,
+          token: null,
+          isAuthenticated: false,
+          isLoading: false,
+          error: `Akses ditolak: Akun role ${roleLabel} tidak diizinkan login ke Web Admin. Silakan gunakan Mobile App atau hubungi Administrator.`,
         });
         return;
       }
@@ -157,11 +158,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         .from('profiles')
         .select('*')
         .eq('id', data.user.id)
-        .single();
+        .maybeSingle();
 
-      if (profile && profile.is_active === false) {
+      if (!profile || profile.is_active === false || profile.deleted_at !== null) {
         await supabase.auth.signOut();
-        const msg = 'Akun Anda telah dinonaktifkan. Hubungi Administrator.';
+        const msg = 'Akun Anda telah dinonaktifkan atau dihapus oleh Administrator.';
         set({ isLoading: false, error: msg });
         return { success: false, error: msg };
       }
@@ -169,11 +170,28 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const userProfile: UserProfile = {
         id: data.user.id,
         email: data.user.email || email,
-        full_name: profile?.full_name || data.user.user_metadata?.full_name || email.split('@')[0],
-        role: profile?.role || data.user.user_metadata?.role || 'sales',
-        avatar_url: profile?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${data.user.id}`,
-        is_active: profile ? profile.is_active : true,
+        full_name: profile.full_name,
+        role: profile.role,
+        avatar_url: profile.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${data.user.id}`,
+        is_active: profile.is_active,
       };
+
+      // Check RBAC Platform Permission: Web Login
+      const checkRole = userProfile.role || 'sales';
+      const { data: webPerm } = await supabase
+        .from('role_menu_permissions')
+        .select('can_view')
+        .eq('role', checkRole)
+        .eq('menu_id', 'login_web')
+        .maybeSingle();
+
+      if (webPerm && webPerm.can_view === false) {
+        await supabase.auth.signOut();
+        const roleLabel = checkRole === 'sales' ? 'Sales Lapangan' : checkRole === 'team_leader' ? 'Team Leader' : checkRole;
+        const msg = `Akses ditolak: Akun role ${roleLabel} tidak diizinkan login ke Web Admin. Silakan gunakan Mobile App atau hubungi Administrator.`;
+        set({ isLoading: false, error: msg });
+        return { success: false, error: msg };
+      }
 
       localStorage.setItem('auth_token', data.session.access_token);
       set({

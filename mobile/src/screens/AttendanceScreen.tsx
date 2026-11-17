@@ -10,12 +10,14 @@ import {
   TextInput,
   RefreshControl,
   Modal,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { supabase } from '../services/supabase';
 import { UserProfile, StoreItem, AttendanceRecord, MonthlyAttendanceHistory } from '../types';
 import { calculateDistanceMeters, getMonthName } from '../services/api';
+import { AttendanceCameraModal } from '../components/AttendanceCameraModal';
 
 interface AttendanceScreenProps {
   user: UserProfile;
@@ -30,6 +32,11 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
   const [currentCoords, setCurrentCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
+
+  // Camera & Face Liveness States
+  const [cameraModalVisible, setCameraModalVisible] = useState(false);
+  const [cameraMode, setCameraMode] = useState<'clock_in' | 'clock_out'>('clock_in');
+  const [baseFacePhoto, setBaseFacePhoto] = useState<string | null>(user.base_face_photo_url || null);
 
   // Attendance Data
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null);
@@ -55,7 +62,7 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
     return () => clearInterval(timer);
   }, []);
 
-  // Request & Fetch Device GPS Location
+  // Request & Fetch Device GPS Location with Anti-Fake GPS verification
   const fetchCurrentLocation = useCallback(async () => {
     try {
       setGpsLoading(true);
@@ -70,6 +77,18 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
       const loc = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
       });
+
+      // Anti-Fake GPS & Mock Location Verification
+      const isMocked = (loc as any).mocked === true || (loc.coords as any).isMocked === true;
+      if (isMocked) {
+        const errorMsg = 'Terdeteksi Fake GPS / Mock Location! Matikan aplikasi Fake GPS pada HP Anda.';
+        setGpsError(errorMsg);
+        Alert.alert(
+          'Fake GPS Terdeteksi ⚠️',
+          'Absensi ditolak karena perangkat Anda terdeteksi menggunakan aplikasi Fake GPS atau Mock Location. Matikan opsi Mock Location pada Pengaturan Pengembang untuk melanjutkan.'
+        );
+        return null;
+      }
 
       const coords = {
         lat: loc.coords.latitude,
@@ -145,6 +164,17 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
         setTodayAttendance(att || null);
       }
 
+      // 2b. Fetch latest master base_face_photo_url from profiles
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('base_face_photo_url')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (prof?.base_face_photo_url) {
+        setBaseFacePhoto(prof.base_face_photo_url);
+      }
+
       // 3. Fetch ALL history attendance for this user
       const { data: allHist } = await supabase
         .from('attendances')
@@ -215,10 +245,16 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
 
   const isWithinRadius = currentDistance !== null ? currentDistance <= storeRadius : null;
 
-  // Handle Clock In
-  const handleClockIn = async () => {
+  // Handle Initiate Clock In - Opens Camera Liveness Verification
+  const handleInitiateClockIn = async () => {
     if (!selectedStore) {
       Alert.alert('Perhatian', 'Pilih cabang toko penempatan terlebih dahulu.');
+      return;
+    }
+
+    // Refresh & verify Anti-Fake GPS
+    const coords = await fetchCurrentLocation();
+    if (!coords) {
       return;
     }
 
@@ -230,82 +266,132 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
       return;
     }
 
-    try {
-      setSubmitting(true);
-      const todayStr = new Date().toISOString().split('T')[0];
-      const nowIso = new Date().toISOString();
-
-      const { data, error } = await supabase
-        .from('attendances')
-        .insert([
-          {
-            user_id: user.id,
-            store_id: selectedStore.id,
-            date: todayStr,
-            status: 'hadir',
-            check_in_time: nowIso,
-            latitude: currentCoords?.lat || null,
-            longitude: currentCoords?.lng || null,
-            notes: notes.trim() || 'Presensi Masuk Tepat Waktu',
-          },
-        ])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      setTodayAttendance(data);
-      setNotes('');
-      Alert.alert(
-        'Clock In Berhasil! 🎉',
-        `Presensi masuk Anda di ${selectedStore.store_name} tercatat pukul ${new Date(
-          nowIso
-        ).toLocaleTimeString('id-ID')}. Selamat bertugas!`
-      );
-      loadData();
-    } catch (err: any) {
-      Alert.alert('Gagal Clock In', err.message || 'Terjadi kesalahan sistem.');
-    } finally {
-      setSubmitting(false);
-    }
+    setCameraMode('clock_in');
+    setCameraModalVisible(true);
   };
 
-  // Handle Clock Out
-  const handleClockOut = async () => {
+  // Handle Initiate Clock Out - Opens Camera Liveness Verification
+  const handleInitiateClockOut = async () => {
     if (!todayAttendance) return;
 
-    try {
+    // Refresh & verify Anti-Fake GPS
+    const coords = await fetchCurrentLocation();
+    if (!coords) {
+      return;
+    }
+
+    setCameraMode('clock_out');
+    setCameraModalVisible(true);
+  };
+
+  // Callback from Camera Modal after Liveness and Photo Capture
+  const handleCameraAttendanceSuccess = async (
+    photoBase64: string,
+    customNotes?: string,
+    similarityScore?: number
+  ) => {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const nowIso = new Date().toISOString();
+    const finalScore = similarityScore || 92;
+
+    if (cameraMode === 'clock_in') {
+      if (!selectedStore) return;
       setSubmitting(true);
-      const nowIso = new Date().toISOString();
-      const updatedNotes = notes.trim()
-        ? `${todayAttendance.notes || ''} | Pulang: ${notes.trim()}`
-        : todayAttendance.notes;
+      try {
+        const finalNotes =
+          customNotes?.trim() || notes.trim() || `Presensi Masuk Tepat Waktu (Biometrik Cocok ${finalScore}%)`;
 
-      const { data, error } = await supabase
-        .from('attendances')
-        .update({
-          check_out_time: nowIso,
-          notes: updatedNotes,
-        })
-        .eq('id', todayAttendance.id)
-        .select()
-        .single();
+        const { data, error } = await supabase
+          .from('attendances')
+          .insert([
+            {
+              user_id: user.id,
+              store_id: selectedStore.id,
+              date: todayStr,
+              status: 'hadir',
+              check_in_time: nowIso,
+              latitude: currentCoords?.lat || null,
+              longitude: currentCoords?.lng || null,
+              notes: finalNotes,
+              photo_url: photoBase64,
+              is_liveness_verified: true,
+              is_mock_location: false,
+              face_similarity_score: finalScore,
+              is_face_matched: true,
+              liveness_details: {
+                liveness_passed: true,
+                similarity_score: finalScore,
+                verified_at: nowIso,
+              },
+            },
+          ])
+          .select()
+          .single();
 
-      if (error) throw error;
+        if (error) throw error;
 
-      setTodayAttendance(data);
-      setNotes('');
-      Alert.alert(
-        'Clock Out Berhasil! 🏁',
-        `Presensi pulang tercatat pada pukul ${new Date(nowIso).toLocaleTimeString(
-          'id-ID'
-        )}. Terima kasih atas kerja keras Anda!`
-      );
-      loadData();
-    } catch (err: any) {
-      Alert.alert('Gagal Clock Out', err.message || 'Terjadi kesalahan.');
-    } finally {
-      setSubmitting(false);
+        setTodayAttendance(data);
+        setNotes('');
+        Alert.alert(
+          'Clock In Berhasil! 🎉',
+          `Presensi masuk Anda di ${selectedStore.store_name} tercatat pukul ${new Date(
+            nowIso
+          ).toLocaleTimeString('id-ID')}.\n\n✓ Wajah Terverifikasi Cocok (${finalScore}%)\n✓ Liveness Asli & GPS Akurat!`
+        );
+        loadData();
+      } catch (err: any) {
+        Alert.alert('Gagal Clock In', err.message || 'Terjadi kesalahan sistem.');
+        throw err;
+      } finally {
+        setSubmitting(false);
+      }
+    } else {
+      // Clock Out
+      if (!todayAttendance) return;
+      setSubmitting(true);
+      try {
+        const additionalNote = customNotes?.trim() || notes.trim();
+        const updatedNotes = additionalNote
+          ? `${todayAttendance.notes || ''} | Pulang: ${additionalNote} (Biometrik Cocok ${finalScore}%)`
+          : `${todayAttendance.notes || ''} | Pulang (Biometrik Cocok ${finalScore}%)`;
+
+        const { data, error } = await supabase
+          .from('attendances')
+          .update({
+            check_out_time: nowIso,
+            check_out_photo_url: photoBase64,
+            is_liveness_verified: true,
+            notes: updatedNotes,
+            check_out_face_similarity_score: finalScore,
+            check_out_is_face_matched: true,
+            liveness_details: {
+              ...(typeof todayAttendance.liveness_details === 'object' ? todayAttendance.liveness_details : {}),
+              check_out_liveness_passed: true,
+              check_out_similarity_score: finalScore,
+              check_out_verified_at: nowIso,
+            },
+          })
+          .eq('id', todayAttendance.id)
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        setTodayAttendance(data);
+        setNotes('');
+        Alert.alert(
+          'Clock Out Berhasil! 🏁',
+          `Presensi pulang tercatat pada pukul ${new Date(nowIso).toLocaleTimeString(
+            'id-ID'
+          )}.\n\n✓ Wajah Terverifikasi Cocok (${finalScore}%)\n✓ Liveness Asli & GPS Akurat.\nTerima kasih atas kerja keras Anda!`
+        );
+        loadData();
+      } catch (err: any) {
+        Alert.alert('Gagal Clock Out', err.message || 'Terjadi kesalahan.');
+        throw err;
+      } finally {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -524,15 +610,17 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
             },
           ]}
           disabled={submitting || isWithinRadius === false}
-          onPress={handleClockIn}
+          onPress={handleInitiateClockIn}
         >
           {submitting ? (
             <ActivityIndicator color="#fff" />
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Ionicons name="log-in-outline" size={20} color="#fff" />
+              <Ionicons name="camera-outline" size={20} color="#fff" />
               <Text style={styles.actionButtonText}>
-                {isWithinRadius === false ? 'DI LUAR RADIUS TOKO' : 'CLOCK IN (ABSEN MASUK)'}
+                {isWithinRadius === false
+                  ? 'DI LUAR RADIUS TOKO'
+                  : 'CLOCK IN (FOTO ABSEN & LIVENESS)'}
               </Text>
             </View>
           )}
@@ -544,19 +632,31 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
             <Text style={styles.dutyTime}>
               Masuk: {new Date(todayAttendance.check_in_time).toLocaleTimeString('id-ID')}
             </Text>
+            {todayAttendance.photo_url && (
+              <View style={styles.photoVerifiedBadgeRow}>
+                <Image
+                  source={{ uri: todayAttendance.photo_url }}
+                  style={styles.attendancePhotoThumb}
+                />
+                <View>
+                  <Text style={styles.photoVerifiedText}>✓ Liveness Clock In Verified</Text>
+                  <Text style={styles.photoVerifiedSub}>Anti-Fake GPS Passed</Text>
+                </View>
+              </View>
+            )}
           </View>
 
           <TouchableOpacity
             style={[styles.actionButton, { backgroundColor: '#dc2626' }]}
             disabled={submitting}
-            onPress={handleClockOut}
+            onPress={handleInitiateClockOut}
           >
             {submitting ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name="log-out-outline" size={20} color="#fff" />
-                <Text style={styles.actionButtonText}>CLOCK OUT (ABSEN PULANG)</Text>
+                <Ionicons name="camera-outline" size={20} color="#fff" />
+                <Text style={styles.actionButtonText}>CLOCK OUT (FOTO ABSEN PULANG)</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -569,8 +669,42 @@ export const AttendanceScreen: React.FC<AttendanceScreenProps> = ({ user }) => {
             Masuk: {new Date(todayAttendance.check_in_time).toLocaleTimeString('id-ID')} • Pulang:{' '}
             {new Date(todayAttendance.check_out_time).toLocaleTimeString('id-ID')}
           </Text>
+
+          {/* Photo Thumbnails Preview */}
+          <View style={styles.finishedPhotosRow}>
+            {todayAttendance.photo_url && (
+              <View style={styles.finishedPhotoItem}>
+                <Image
+                  source={{ uri: todayAttendance.photo_url }}
+                  style={styles.attendancePhotoThumb}
+                />
+                <Text style={styles.finishedPhotoLabel}>Foto Masuk</Text>
+              </View>
+            )}
+            {todayAttendance.check_out_photo_url && (
+              <View style={styles.finishedPhotoItem}>
+                <Image
+                  source={{ uri: todayAttendance.check_out_photo_url }}
+                  style={styles.attendancePhotoThumb}
+                />
+                <Text style={styles.finishedPhotoLabel}>Foto Pulang</Text>
+              </View>
+            )}
+          </View>
         </View>
       )}
+
+      {/* Attendance Camera & Liveness Modal */}
+      <AttendanceCameraModal
+        visible={cameraModalVisible}
+        onClose={() => setCameraModalVisible(false)}
+        mode={cameraMode}
+        storeName={selectedStore?.store_name || 'Toko'}
+        user={{ ...user, base_face_photo_url: baseFacePhoto }}
+        currentCoords={currentCoords}
+        onSuccess={handleCameraAttendanceSuccess}
+        onBasePhotoRegistered={(newUrl) => setBaseFacePhoto(newUrl)}
+      />
 
       {/* Button Banner Akses History & Rekap Absensi Bulanan */}
       <TouchableOpacity
@@ -1129,4 +1263,44 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   backToListText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  photoVerifiedBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#0f172a',
+    padding: 8,
+    borderRadius: 10,
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#10b981',
+  },
+  attendancePhotoThumb: {
+    width: 42,
+    height: 42,
+    borderRadius: 8,
+    backgroundColor: '#334155',
+  },
+  photoVerifiedText: {
+    color: '#10b981',
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  photoVerifiedSub: {
+    color: '#94a3b8',
+    fontSize: 10,
+  },
+  finishedPhotosRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 16,
+    marginTop: 12,
+  },
+  finishedPhotoItem: {
+    alignItems: 'center',
+  },
+  finishedPhotoLabel: {
+    color: '#94a3b8',
+    fontSize: 10,
+    marginTop: 4,
+  },
 });

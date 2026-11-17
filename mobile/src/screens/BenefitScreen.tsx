@@ -498,7 +498,7 @@ export const BenefitScreen: React.FC<BenefitScreenProps> = ({ user, onNavigateHo
                   <Text style={styles.claimDate}>Pengajuan: {item.claim_date}</Text>
                   <Text style={styles.claimDesc}>"{item.description}"</Text>
 
-                  {item.status === 'pending' && (
+                  {item.status === 'pending' ? (
                     <View style={styles.actionRow}>
                       <TouchableOpacity
                         style={styles.approveBtn}
@@ -521,6 +521,24 @@ export const BenefitScreen: React.FC<BenefitScreenProps> = ({ user, onNavigateHo
                         <Ionicons name="close" size={16} color="#fff" />
                         <Text style={styles.actionBtnText}>Tolak</Text>
                       </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <View style={styles.processedBadge}>
+                      <Ionicons
+                        name={item.status === 'approved' ? 'checkmark-circle' : 'close-circle'}
+                        size={14}
+                        color={item.status === 'approved' ? '#34d399' : '#f87171'}
+                      />
+                      <Text
+                        style={[
+                          styles.processedText,
+                          { color: item.status === 'approved' ? '#34d399' : '#f87171' },
+                        ]}
+                      >
+                        {item.status === 'approved' ? 'TELAH DISETUJUI' : 'TELAH DITOLAK'}
+                        {item.approved_by_name ? ` oleh ${item.approved_by_name}` : ''}
+                        {item.approved_at ? ` (${new Date(item.approved_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })})` : ''}
+                      </Text>
                     </View>
                   )}
                 </View>
@@ -852,6 +870,16 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   actionBtnText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  processedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#1e293b',
+  },
+  processedText: { fontSize: 10, fontWeight: '700' },
   catalogCard: {
     backgroundColor: '#0f172a',
     borderRadius: 14,

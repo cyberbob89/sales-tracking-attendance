@@ -14,7 +14,10 @@ import {
   RefreshCw, 
   Sparkles,
   Lock,
-  CalendarCheck
+  CalendarCheck,
+  Eye,
+  EyeOff,
+  KeyRound
 } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
 import { supabase } from '../../../lib/supabase';
@@ -39,6 +42,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
   const [teamName, setTeamName] = useState<string | null>(null);
   const [leaveBalance, setLeaveBalance] = useState<number>(user?.leave_balance || 12);
   const [joinedAt, setJoinedAt] = useState<string>('-');
+
+  // Change Password State
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const [passwordNotice, setPasswordNotice] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -152,6 +163,48 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
       setErrorMsg(err.message || 'Gagal menyimpan data profil');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPwd = newPassword.trim();
+    if (!cleanPwd || cleanPwd.length < 6) {
+      setPasswordNotice({ type: 'error', msg: 'Kata sandi baru minimal 6 karakter.' });
+      return;
+    }
+    if (cleanPwd !== confirmPassword.trim()) {
+      setPasswordNotice({ type: 'error', msg: 'Konfirmasi kata sandi tidak cocok.' });
+      return;
+    }
+
+    try {
+      setIsUpdatingPassword(true);
+      setPasswordNotice(null);
+
+      // 1. Update in Supabase Auth
+      const { error: authErr } = await supabase.auth.updateUser({
+        password: cleanPwd,
+      });
+      if (authErr) throw authErr;
+
+      // 2. Update plain_password in public.profiles
+      await supabase
+        .from('profiles')
+        .update({
+          plain_password: cleanPwd,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', user.id);
+
+      setPasswordNotice({ type: 'success', msg: 'Kata sandi akun Anda berhasil diperbarui!' });
+      setNewPassword('');
+      setConfirmPassword('');
+      setTimeout(() => setPasswordNotice(null), 4000);
+    } catch (err: any) {
+      setPasswordNotice({ type: 'error', msg: err.message || 'Gagal mengubah kata sandi.' });
+    } finally {
+      setIsUpdatingPassword(false);
     }
   };
 
@@ -339,6 +392,86 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
               )}
             </div>
           )}
+
+          {/* Ubah Kata Sandi Akun Section */}
+          <div className="p-3.5 bg-slate-850/80 rounded-2xl border border-slate-800 space-y-3">
+            <div className="flex items-center space-x-2">
+              <KeyRound className="w-4 h-4 text-amber-400" />
+              <div>
+                <h4 className="text-xs font-bold text-white">Ubah Kata Sandi Akun</h4>
+                <p className="text-[10px] text-slate-400">Perbarui kata sandi login untuk akun Anda sendiri.</p>
+              </div>
+            </div>
+
+            {passwordNotice && (
+              <div className={`p-2.5 rounded-xl border text-xs flex items-center space-x-1.5 ${
+                passwordNotice.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+              }`}>
+                {passwordNotice.type === 'success' ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                ) : (
+                  <X className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                )}
+                <span>{passwordNotice.msg}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-300 mb-1">Kata Sandi Baru</label>
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-3 pr-8 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="absolute right-2 top-2 text-slate-400 hover:text-amber-400"
+                  >
+                    {showNewPassword ? <EyeOff className="w-3.5 h-3.5 text-amber-400" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-300 mb-1">Konfirmasi Kata Sandi</label>
+                <div className="relative">
+                  <input
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Ulangi kata sandi baru"
+                    className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-3 pr-8 py-1.5 text-xs text-white focus:outline-none focus:border-amber-400 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-2 top-2 text-slate-400 hover:text-amber-400"
+                  >
+                    {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5 text-amber-400" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={handleUpdatePassword}
+                disabled={isUpdatingPassword || !newPassword}
+                className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold shadow-md shadow-amber-600/20 disabled:opacity-50 transition-all flex items-center space-x-1.5 cursor-pointer"
+              >
+                {isUpdatingPassword ? <Loader2 className="w-3 h-3 animate-spin" /> : <KeyRound className="w-3 h-3" />}
+                <span>Perbarui Kata Sandi</span>
+              </button>
+            </div>
+          </div>
 
           {/* Modal Footer */}
           <div className="pt-3 border-t border-slate-800 flex items-center justify-end space-x-2">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { 
   Users, 
   UserPlus, 
@@ -13,7 +13,9 @@ import {
   Search, 
   User, 
   Crown,
-  Briefcase
+  Briefcase,
+  Building2,
+  Store
 } from 'lucide-react';
 import { useTeamStore, TeamItem } from '../store/useTeamStore';
 import { supabase } from '../../../lib/supabase';
@@ -25,10 +27,37 @@ interface UserOption {
   role: string;
 }
 
+interface RetailChannel {
+  id: string;
+  channel_code: string;
+  channel_name: string;
+  default_team_leader_id?: string | null;
+}
+
+interface StoreItemSummary {
+  id: string;
+  store_name: string;
+  store_code: string;
+  channel_id?: string | null;
+  team_leader_id?: string | null;
+}
+
+interface UserStoreMap {
+  user_id: string;
+  store_id: string;
+}
+
 export const TeamManagementTab: React.FC = () => {
   const { teams, isLoading, error, fetchTeams, createTeam, updateTeam, deleteTeam } = useTeamStore();
   const [allUsers, setAllUsers] = useState<UserOption[]>([]);
+  const [channels, setChannels] = useState<RetailChannel[]>([]);
+  const [stores, setStores] = useState<StoreItemSummary[]>([]);
+  const [assignments, setAssignments] = useState<UserStoreMap[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
+
+  // Filters: Search & Channel (Watsons, Guardian, etc.)
+  const [searchTerm, setSearchTerm] = useState('');
+  const [channelFilter, setChannelFilter] = useState<string>('ALL');
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -46,7 +75,24 @@ export const TeamManagementTab: React.FC = () => {
   useEffect(() => {
     fetchTeams();
     loadUsers();
+    loadChannelData();
   }, [fetchTeams]);
+
+  const loadChannelData = async () => {
+    try {
+      const [chRes, stRes, assignRes] = await Promise.all([
+        supabase.from('retail_channels').select('id, channel_code, channel_name, default_team_leader_id').eq('is_active', true).order('channel_name'),
+        supabase.from('stores').select('id, store_name, store_code, channel_id, team_leader_id').eq('is_active', true),
+        supabase.from('user_store_assignments').select('user_id, store_id').eq('is_active', true),
+      ]);
+
+      if (chRes.data) setChannels(chRes.data);
+      if (stRes.data) setStores(stRes.data);
+      if (assignRes.data) setAssignments(assignRes.data);
+    } catch (err) {
+      console.error('loadChannelData error:', err);
+    }
+  };
 
   const loadUsers = async () => {
     try {
@@ -155,6 +201,54 @@ export const TeamManagementTab: React.FC = () => {
     u.email.toLowerCase().includes(memberSearchTerm.toLowerCase())
   );
 
+  // Helper to resolve channel affiliations for each team
+  const getTeamChannels = (team: TeamItem): RetailChannel[] => {
+    const channelIds = new Set<string>();
+
+    if (team.leader_id) {
+      channels.forEach(ch => {
+        if (ch.default_team_leader_id === team.leader_id) {
+          channelIds.add(ch.id);
+        }
+      });
+      stores.forEach(st => {
+        if (st.team_leader_id === team.leader_id && st.channel_id) {
+          channelIds.add(st.channel_id);
+        }
+      });
+    }
+
+    const memberUserIds = new Set(team.members.map(m => m.user_id));
+    assignments.forEach(a => {
+      if (memberUserIds.has(a.user_id)) {
+        const store = stores.find(s => s.id === a.store_id);
+        if (store?.channel_id) {
+          channelIds.add(store.channel_id);
+        }
+      }
+    });
+
+    return channels.filter(ch => channelIds.has(ch.id));
+  };
+
+  const filteredTeams = useMemo(() => {
+    return teams.filter(team => {
+      const term = searchTerm.toLowerCase();
+      const matchesSearch = 
+        team.name.toLowerCase().includes(term) ||
+        (team.description && team.description.toLowerCase().includes(term)) ||
+        (team.leader && team.leader.full_name.toLowerCase().includes(term)) ||
+        team.members.some(m => m.full_name.toLowerCase().includes(term));
+
+      if (!matchesSearch) return false;
+
+      if (channelFilter === 'ALL') return true;
+
+      const teamChs = getTeamChannels(team);
+      return teamChs.some(ch => ch.id === channelFilter);
+    });
+  }, [teams, searchTerm, channelFilter, channels, stores, assignments]);
+
   return (
     <div className="space-y-6">
       {/* Header & Actions */}
@@ -170,7 +264,7 @@ export const TeamManagementTab: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-slate-400 mt-1">
-            Bentuk tim sales, tunjuk Team Leader, dan tempatkan sales ke dalam tim untuk menerapkan isolasi data.
+            Bentuk tim sales, tunjuk Team Leader untuk masing-masing channel ritel (Watsons, Guardian, dll), dan kelompokkan sales promotor.
           </p>
         </div>
 
@@ -197,27 +291,91 @@ export const TeamManagementTab: React.FC = () => {
         </div>
       )}
 
+      {/* Search & Channel Filter Bar */}
+      <div className="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+            <input 
+              type="text" 
+              placeholder="Cari nama tim, team leader, atau anggota..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-teal-500"
+            />
+          </div>
+
+          <span className="text-slate-400 text-xs font-mono">
+            Tampil: {filteredTeams.length} dari {teams.length} Tim
+          </span>
+        </div>
+
+        {/* Channel Filter Pills: Watson, Guardian, Century, dll */}
+        <div className="flex items-center space-x-2 overflow-x-auto pb-1 scrollbar-none pt-1 border-t border-slate-800/60">
+          <span className="text-[11px] font-semibold text-slate-400 shrink-0 flex items-center space-x-1">
+            <Building2 className="w-3.5 h-3.5 text-teal-400" />
+            <span>Filter Channel:</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setChannelFilter('ALL')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+              channelFilter === 'ALL'
+                ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                : 'bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
+            }`}
+          >
+            Semua Channel ({teams.length})
+          </button>
+          {channels.map((ch) => {
+            const count = teams.filter(t => getTeamChannels(t).some(c => c.id === ch.id)).length;
+            const isSelected = channelFilter === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                onClick={() => setChannelFilter(ch.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center space-x-1.5 ${
+                  isSelected
+                    ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-md shadow-teal-600/30'
+                    : 'bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800'
+                }`}
+              >
+                <span>{ch.channel_name}</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                  isSelected ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'
+                }`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Teams Grid Cards */}
       {isLoading ? (
         <div className="p-12 flex flex-col items-center justify-center space-y-3 text-slate-400">
           <Loader2 className="w-6 h-6 animate-spin text-teal-400" />
           <p className="text-xs font-mono">Memuat daftar tim sales...</p>
         </div>
-      ) : teams.length === 0 ? (
+      ) : filteredTeams.length === 0 ? (
         <div className="glass-panel p-12 text-center text-slate-400 text-xs rounded-2xl border border-slate-800 space-y-3">
           <Users className="w-8 h-8 text-slate-500 mx-auto" />
-          <p>Belum ada tim sales yang dibentuk.</p>
+          <p>Tidak ada tim sales yang cocok dengan kriteria pencarian atau filter channel.</p>
           <button
             onClick={handleOpenCreateModal}
             className="px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-semibold inline-flex items-center space-x-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Buat Tim Pertama Sekarang</span>
+            <span>Buat Tim Baru</span>
           </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {teams.map((team) => (
+          {filteredTeams.map((team) => {
+            const teamChannels = getTeamChannels(team);
+            return (
             <div
               key={team.id}
               className="glass-panel p-5 rounded-2xl border border-slate-800 hover:border-slate-700 transition-all flex flex-col justify-between space-y-4 shadow-sm"
@@ -228,6 +386,16 @@ export const TeamManagementTab: React.FC = () => {
                     <h4 className="text-sm font-bold text-white">{team.name}</h4>
                     {team.description && (
                       <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">{team.description}</p>
+                    )}
+                    {/* Channel Badges */}
+                    {teamChannels.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {teamChannels.map(ch => (
+                          <span key={ch.id} className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                            {ch.channel_name}
+                          </span>
+                        ))}
+                      </div>
                     )}
                   </div>
                   <div className="flex items-center space-x-1">
@@ -298,7 +466,8 @@ export const TeamManagementTab: React.FC = () => {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

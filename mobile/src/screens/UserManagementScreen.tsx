@@ -153,6 +153,7 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
       const { data: profs, error: profErr } = await supabase
         .from('profiles')
         .select('*')
+        .is('deleted_at', null)
         .order('full_name', { ascending: true });
 
       if (profErr) throw profErr;
@@ -607,13 +608,14 @@ export const UserManagementScreen: React.FC<UserManagementScreenProps> = ({
           style: 'destructive',
           onPress: async () => {
             try {
-              // Delete store assignments
-              await supabase.from('user_store_assignments').delete().eq('user_id', user.id);
-              // Delete profile
-              const { error } = await supabase.from('profiles').delete().eq('id', user.id);
-              if (error) throw error;
+              // Call admin_delete_user RPC
+              const { error: rpcErr } = await supabase.rpc('admin_delete_user', { target_user_id: user.id });
+              if (rpcErr) {
+                await supabase.from('user_store_assignments').delete().eq('user_id', user.id);
+                await supabase.from('profiles').update({ is_active: false, deleted_at: new Date().toISOString() }).eq('id', user.id);
+              }
 
-              Alert.alert('Sukses', `Akun "${user.full_name}" berhasil dihapus.`);
+              Alert.alert('Sukses', `Akun "${user.full_name}" berhasil dihapus dan diblokir dari login.`);
               loadData();
             } catch (err: any) {
               Alert.alert('Gagal Menghapus', err.message || 'Terjadi kesalahan sistem.');

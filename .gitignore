@@ -72,6 +72,12 @@ Thumbs.db
 .tmp/
 *.log
 
+# Uploads & User Generated Files
+backend/uploads/
+uploads/
+**/uploads/*
+!**/uploads/.gitkeep
+
 # IDE & Editor
 .idea/
 .vscode/

@@ -68,10 +68,14 @@ export const StoreManagementScreen: React.FC<StoreManagementScreenProps> = ({
     try {
       setLoading(true);
 
-      // 1. Fetch stores
+      // 1. Fetch stores with retail channels & team leader
       const { data: storesData, error: sErr } = await supabase
         .from('stores')
-        .select('*')
+        .select(`
+          *,
+          retail_channels:channel_id (id, channel_code, channel_name),
+          team_leader:team_leader_id (id, full_name, email)
+        `)
         .order('store_code', { ascending: true });
 
       if (sErr) throw sErr;
@@ -499,6 +503,27 @@ export const StoreManagementScreen: React.FC<StoreManagementScreenProps> = ({
                       </View>
                     </View>
                     <Text style={styles.storeName}>{st.store_name}</Text>
+                    {st.mall_name ? (
+                      <Text style={{ fontSize: 11, color: '#2dd4bf', fontWeight: '600', marginTop: 2 }}>
+                        🏢 Mall: {st.mall_name}
+                      </Text>
+                    ) : null}
+                    {st.retail_channels?.channel_name || st.team_leader?.full_name ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+                        {st.retail_channels?.channel_name ? (
+                          <View style={{ backgroundColor: 'rgba(56, 189, 248, 0.15)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(56, 189, 248, 0.3)' }}>
+                            <Text style={{ color: '#38bdf8', fontSize: 10, fontWeight: '700' }}>
+                              {st.retail_channels.channel_name}
+                            </Text>
+                          </View>
+                        ) : null}
+                        {st.team_leader?.full_name ? (
+                          <Text style={{ color: '#94a3b8', fontSize: 11 }}>
+                            TL: <Text style={{ color: '#cbd5e1', fontWeight: '600' }}>{st.team_leader.full_name}</Text>
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
                   </View>
 
                   <View style={styles.radiusBadge}>

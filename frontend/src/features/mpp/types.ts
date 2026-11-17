@@ -26,6 +26,7 @@ export interface Applicant {
   invitation_token?: string;
   invitation_status: 'not_invited' | 'invited' | 'submitted';
   invitation_sent_at?: string;
+  invitation_used_at?: string | null;
   status: 'invited' | 'submitted' | 'screening' | 'interview' | 'accepted' | 'rejected';
   notes?: string;
 
@@ -51,6 +52,19 @@ export interface Applicant {
   bank_name?: string;
   bank_account_number?: string;
   bank_account_holder?: string;
+
+  // Uploaded Dossier Documents
+  ktp_photo_url?: string | null;
+  selfie_photo_url?: string | null;
+  cv_resume_url?: string | null;
+  education_certificate_url?: string | null;
+
+  // Google Drive Integration & Folder Links
+  gdrive_folder_url?: string | null;
+  gdrive_ktp_url?: string | null;
+  gdrive_selfie_url?: string | null;
+  gdrive_cv_url?: string | null;
+  gdrive_education_url?: string | null;
 
   // Transition to User Profile
   hired_user_id?: string;

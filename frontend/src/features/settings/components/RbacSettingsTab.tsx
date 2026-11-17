@@ -17,7 +17,10 @@ import {
   Search,
   CornerDownRight,
   Filter,
-  CheckCheck
+  CheckCheck,
+  Globe,
+  Monitor,
+  Smartphone
 } from 'lucide-react';
 import { useRbacStore, SYSTEM_MENUS, MenuPermission, MenuItemDef } from '../store/useRbacStore';
 import { UserRole } from '../../auth/store/useAuthStore';
@@ -57,6 +60,7 @@ export const RbacSettingsTab: React.FC = () => {
 
   const categories = [
     { id: 'all', label: 'Semua Menu & Sub-Menu' },
+    { id: 'platform', label: 'Platform & Login' },
     { id: 'core', label: 'Core / Utama' },
     { id: 'operations', label: 'Operasional, Benefit & MPP' },
     { id: 'analytics', label: 'Target, Laporan & Komisi' },
@@ -142,6 +146,103 @@ export const RbacSettingsTab: React.FC = () => {
         </ul>
       </div>
 
+      {/* Platform Login Access RBAC Controls (Web Admin & Mobile App) */}
+      <div className="glass-panel p-5 rounded-2xl border border-teal-500/30 bg-slate-900/70 shadow-2xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+          <div className="flex items-center space-x-3">
+            <div className="w-9 h-9 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400 shadow-sm">
+              <Globe className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h4 className="text-sm font-bold text-white">Kontrol Hak Akses Login Platform</h4>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                  Web & Mobile RBAC
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Semua role dapat login di Web dan Mobile secara default. Uncentang checkbox untuk memblokir akses login role tertentu di platform yang dipilih.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {roles.map((r) => {
+            const isWebAllowed = permissions[r.id]?.['login_web']?.can_view ?? true;
+            const isMobileAllowed = permissions[r.id]?.['login_mobile']?.can_view ?? true;
+            const isAdmin = r.id === 'admin';
+
+            return (
+              <div 
+                key={`platform-card-${r.id}`}
+                className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/80 hover:border-slate-700/80 transition-all space-y-3"
+              >
+                <div className="flex items-center justify-between border-b border-slate-800/60 pb-2">
+                  <span className="text-xs font-bold text-white">{r.label}</span>
+                  <span className={`text-[9px] px-2 py-0.5 rounded-full font-mono border ${r.color}`}>
+                    {r.badge}
+                  </span>
+                </div>
+
+                <div className="space-y-2 pt-0.5">
+                  {/* Web Admin Access Toggle */}
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <div className="flex items-center space-x-2">
+                      <Monitor className={`w-4 h-4 ${isWebAllowed ? 'text-teal-400' : 'text-slate-500'}`} />
+                      <div>
+                        <span className="text-xs text-slate-200 font-medium block">Web Admin</span>
+                        <span className="text-[10px] text-slate-400 font-mono">Browser Portal</span>
+                      </div>
+                    </div>
+                    {isAdmin ? (
+                      <span className="text-[10px] font-mono font-semibold text-purple-300 bg-purple-500/10 px-2 py-1 rounded-lg border border-purple-500/20 flex items-center space-x-1">
+                        <Lock className="w-3 h-3 text-purple-400" />
+                        <span>Wajib Aktif</span>
+                      </span>
+                    ) : (
+                      <label className="inline-flex items-center space-x-2 px-3 py-1 rounded-lg bg-slate-950/90 border border-slate-800 cursor-pointer select-none transition-all group active:scale-95">
+                        <input
+                          type="checkbox"
+                          checked={isWebAllowed}
+                          onChange={(e) => toggleMenuAccess(r.id, 'login_web', e.target.checked)}
+                          className="w-4 h-4 rounded text-teal-500 bg-slate-950 border-slate-700 focus:ring-0 cursor-pointer accent-teal-500"
+                        />
+                        <span className={`text-xs font-mono font-bold ${isWebAllowed ? 'text-teal-400' : 'text-rose-400'}`}>
+                          {isWebAllowed ? 'Bisa Login' : 'Diblokir'}
+                        </span>
+                      </label>
+                    )}
+                  </div>
+
+                  {/* Mobile App Access Toggle */}
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <div className="flex items-center space-x-2">
+                      <Smartphone className={`w-4 h-4 ${isMobileAllowed ? 'text-teal-400' : 'text-slate-500'}`} />
+                      <div>
+                        <span className="text-xs text-slate-200 font-medium block">Mobile App</span>
+                        <span className="text-[10px] text-slate-400 font-mono">Field Portal</span>
+                      </div>
+                    </div>
+                    <label className="inline-flex items-center space-x-2 px-3 py-1 rounded-lg bg-slate-950/90 border border-slate-800 cursor-pointer select-none transition-all group active:scale-95">
+                      <input
+                        type="checkbox"
+                        checked={isMobileAllowed}
+                        onChange={(e) => toggleMenuAccess(r.id, 'login_mobile', e.target.checked)}
+                        className="w-4 h-4 rounded text-teal-500 bg-slate-950 border-slate-700 focus:ring-0 cursor-pointer accent-teal-500"
+                      />
+                      <span className={`text-xs font-mono font-bold ${isMobileAllowed ? 'text-teal-400' : 'text-rose-400'}`}>
+                        {isMobileAllowed ? 'Bisa Login' : 'Diblokir'}
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Search & Category Filter */}
       <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div className="flex flex-wrap gap-1.5">
@@ -219,7 +320,11 @@ export const RbacSettingsTab: React.FC = () => {
                               <span className={`text-xs ${isSub ? 'text-slate-200' : 'text-white font-bold'}`}>
                                 {menu.label}
                               </span>
-                              {isSub ? (
+                              {menu.category === 'platform' ? (
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-teal-500/20 text-teal-300 border border-teal-500/40 shrink-0">
+                                  Platform Login
+                                </span>
+                              ) : isSub ? (
                                 <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-slate-800 text-teal-400 border border-slate-700 shrink-0">
                                   Sub-Menu
                                 </span>
@@ -236,9 +341,11 @@ export const RbacSettingsTab: React.FC = () => {
                         </div>
                       </td>
 
-                      {/* Role Columns (4 Operations: View, Create, Edit, Delete) */}
+                      {/* Role Columns */}
                       {roles.map((role) => {
                         const isSuperAdmin = role.id === 'admin';
+                        const isPlatform = menu.category === 'platform';
+                        const isAdminWeb = isSuperAdmin && menu.id === 'login_web';
                         const perm: MenuPermission = permissions[role.id]?.[menu.id] || {
                           can_view: isSuperAdmin,
                           can_create: isSuperAdmin,
@@ -248,7 +355,12 @@ export const RbacSettingsTab: React.FC = () => {
 
                         return (
                           <td key={role.id} className="py-3 px-4 text-center">
-                            {isSuperAdmin ? (
+                            {isAdminWeb ? (
+                              <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-mono">
+                                <Lock className="w-3.5 h-3.5 text-purple-400" />
+                                <span>Wajib Aktif</span>
+                              </div>
+                            ) : isSuperAdmin && !isPlatform ? (
                               <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-mono">
                                 <Lock className="w-3.5 h-3.5 text-purple-400" />
                                 <span>Full Unrestricted</span>
@@ -267,8 +379,14 @@ export const RbacSettingsTab: React.FC = () => {
                                     }
                                     className="w-4 h-4 rounded text-teal-500 bg-slate-950 border-slate-700 focus:ring-0 focus:ring-offset-0 cursor-pointer accent-teal-500"
                                   />
-                                  <span className={`text-xs font-mono font-bold ${perm.can_view ? 'text-teal-300' : 'text-slate-500'}`}>
-                                    {perm.can_view ? 'Bisa Akses' : 'Terkunci'}
+                                  <span className={`text-xs font-mono font-bold ${
+                                    isPlatform 
+                                      ? (perm.can_view ? 'text-teal-400' : 'text-rose-400')
+                                      : (perm.can_view ? 'text-teal-300' : 'text-slate-500')
+                                  }`}>
+                                    {isPlatform 
+                                      ? (perm.can_view ? 'Bisa Login' : 'Diblokir')
+                                      : (perm.can_view ? 'Bisa Akses' : 'Terkunci')}
                                   </span>
                                 </label>
                               </div>

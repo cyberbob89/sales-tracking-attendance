@@ -149,27 +149,39 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister }) => {
           <p className="text-[10px] uppercase font-mono tracking-wider text-slate-400 mb-2.5 text-center">
             Akun Percobaan (Supabase Seed)
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button 
               type="button"
               onClick={() => fillDemoAccount('admin@company.com')}
-              className="px-3 py-2 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-left text-[11px] text-slate-300 transition-all cursor-pointer group"
+              className="px-2.5 py-2 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-left text-[11px] text-slate-300 transition-all cursor-pointer group"
             >
-              <div className="font-semibold text-emerald-400 group-hover:text-emerald-300 flex items-center justify-between">
-                <span>Administrator</span>
-                <span className="text-[9px] px-1 bg-emerald-950 border border-emerald-800 rounded">Admin</span>
+              <div className="font-semibold text-purple-400 group-hover:text-purple-300 flex items-center justify-between">
+                <span>Admin</span>
+                <span className="text-[9px] px-1 bg-purple-950 border border-purple-800 rounded">Root</span>
               </div>
               <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">admin@company.com</div>
             </button>
 
             <button 
               type="button"
-              onClick={() => fillDemoAccount('sales1@company.com')}
-              className="px-3 py-2 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-left text-[11px] text-slate-300 transition-all cursor-pointer group"
+              onClick={() => fillDemoAccount('tl@gmail.com')}
+              className="px-2.5 py-2 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-left text-[11px] text-slate-300 transition-all cursor-pointer group"
             >
               <div className="font-semibold text-blue-400 group-hover:text-blue-300 flex items-center justify-between">
+                <span>Team Leader</span>
+                <span className="text-[9px] px-1 bg-blue-950 border border-blue-800 rounded">TL</span>
+              </div>
+              <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">tl@gmail.com</div>
+            </button>
+
+            <button 
+              type="button"
+              onClick={() => fillDemoAccount('sales1@company.com')}
+              className="px-2.5 py-2 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-left text-[11px] text-slate-300 transition-all cursor-pointer group"
+            >
+              <div className="font-semibold text-emerald-400 group-hover:text-emerald-300 flex items-center justify-between">
                 <span>Staf Sales</span>
-                <span className="text-[9px] px-1 bg-blue-950 border border-blue-800 rounded">Sales</span>
+                <span className="text-[9px] px-1 bg-emerald-950 border border-emerald-800 rounded">Sales</span>
               </div>
               <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">sales1@company.com</div>
             </button>

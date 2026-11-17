@@ -48,6 +48,7 @@ type UserProfile struct {
 	BankName                 *string    `json:"bank_name,omitempty"`
 	BankAccountNumber        *string    `json:"bank_account_number,omitempty"`
 	BankAccountHolder        *string    `json:"bank_account_holder,omitempty"`
+	BaseFacePhotoURL         *string    `json:"base_face_photo_url,omitempty"`
 }
 
 type UserWithStores struct {

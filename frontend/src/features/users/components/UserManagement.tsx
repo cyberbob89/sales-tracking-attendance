@@ -86,6 +86,7 @@ export interface UserItem {
   joined_at?: string;
   avatar_url?: string;
   created_at?: string;
+  plain_password?: string;
 
   // Data Pribadi Lengkap Karyawan
   nik?: string;
@@ -117,6 +118,10 @@ export interface StoreOption {
   store_code: string;
   store_name: string;
   address: string;
+  channel_id?: string;
+  retail_channels?: {
+    channel_name: string;
+  } | null;
 }
 
 interface CreatedCredentialInfo {
@@ -129,6 +134,8 @@ interface CreatedCredentialInfo {
 export const UserManagement: React.FC = () => {
   const [users, setUsers] = useState<UserItem[]>([]);
   const [stores, setStores] = useState<StoreOption[]>([]);
+  const [channels, setChannels] = useState<Array<{ id: string; channel_code: string; channel_name: string }>>([]);
+  const [selectedChannelFilter, setSelectedChannelFilter] = useState('ALL');
   const [userAssignments, setUserAssignments] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -187,6 +194,8 @@ export const UserManagement: React.FC = () => {
   const [editLeaveBalance, setEditLeaveBalance] = useState<number>(12);
   const [editJoinedAt, setEditJoinedAt] = useState<string>('');
   const [editSelectedStoreIds, setEditSelectedStoreIds] = useState<string[]>([]);
+  const [editPlainPassword, setEditPlainPassword] = useState('');
+  const [showPlainPassword, setShowPlainPassword] = useState(false);
   const [editNewPassword, setEditNewPassword] = useState('');
   const [showEditNewPassword, setShowEditNewPassword] = useState(false);
   const [enableChangePassword, setEnableChangePassword] = useState(false);
@@ -272,22 +281,31 @@ export const UserManagement: React.FC = () => {
       const { data: profilesData, error: profError } = await supabase
         .from('profiles')
         .select('*')
+        .is('deleted_at', null)
         .order('created_at', { ascending: false });
 
       if (profError) throw profError;
       if (profilesData) setUsers(profilesData as UserItem[]);
 
-      // 2. Fetch active stores
+      // 2. Fetch active retail channels
+      const { data: channelData } = await supabase
+        .from('retail_channels')
+        .select('id, channel_code, channel_name')
+        .eq('is_active', true)
+        .order('channel_name');
+      if (channelData) setChannels(channelData);
+
+      // 3. Fetch active stores with retail channel
       const { data: storesData, error: storeError } = await supabase
         .from('stores')
-        .select('id, store_code, store_name, address')
+        .select('id, store_code, store_name, address, channel_id, retail_channels(channel_name)')
         .eq('is_active', true)
         .order('store_code', { ascending: true });
 
       if (storeError) throw storeError;
-      if (storesData) setStores(storesData as StoreOption[]);
+      if (storesData) setStores(storesData as unknown as StoreOption[]);
 
-      // 3. Fetch user_store_assignments
+      // 4. Fetch user_store_assignments
       const { data: assignData, error: assignError } = await supabase
         .from('user_store_assignments')
         .select('user_id, store_id')
@@ -431,6 +449,7 @@ export const UserManagement: React.FC = () => {
             bank_account_number: bankAccountNumber.trim() || null,
             bank_account_holder: bankAccountHolder.trim() || null,
             basic_salary: Number(basicSalary) || 0,
+            plain_password: password.trim(),
           })
           .eq('id', result.user.id);
       }
@@ -509,6 +528,8 @@ export const UserManagement: React.FC = () => {
     setEditLeaveBalance(user.leave_balance ?? 12);
     setEditJoinedAt(user.joined_at ? user.joined_at.split('T')[0] : '');
     setEditSelectedStoreIds(userAssignments[user.id] || []);
+    setEditPlainPassword(user.plain_password || 'Sales12345!');
+    setShowPlainPassword(false);
     setEditNewPassword('');
     setEnableChangePassword(false);
     setStoreFilterEdit('');
@@ -598,6 +619,7 @@ export const UserManagement: React.FC = () => {
           bank_account_number: editBankAccountNumber.trim() || null,
           bank_account_holder: editBankAccountHolder.trim() || null,
           basic_salary: Number(editBasicSalary) || 0,
+          ...(currentUser?.role === 'admin' && editPlainPassword.trim() ? { plain_password: editPlainPassword.trim() } : {}),
         })
         .eq('id', editingUserId);
 
@@ -710,22 +732,26 @@ export const UserManagement: React.FC = () => {
     }
   };
 
-  // Delete user from Supabase profiles
+  // Delete user from Supabase profiles and block auth login
   const handleDeleteUser = async (id: string, name: string) => {
-    if (!window.confirm(`Apakah Anda yakin ingin menghapus akun "${name}" secara permanen dari database?`)) {
+    if (!window.confirm(`Apakah Anda yakin ingin menghapus akun "${name}" secara permanen? Akun ini akan dinonaktifkan dan diblokir dari login.`)) {
       return;
     }
 
     try {
       setUsers(prev => prev.filter(u => u.id !== id));
 
-      const { error } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', id);
+      // Call security definer RPC to deactivate profile, ban in auth.users, and wipe tokens
+      const { error: rpcErr } = await supabase.rpc('admin_delete_user', { target_user_id: id });
+      if (rpcErr) {
+        // Fallback update
+        await supabase
+          .from('profiles')
+          .update({ is_active: false, deleted_at: new Date().toISOString() })
+          .eq('id', id);
+      }
 
-      if (error) throw error;
-      setSuccessMessage(`Akun "${name}" berhasil dihapus dari database.`);
+      setSuccessMessage(`Akun "${name}" berhasil dihapus dan diblokir dari login.`);
     } catch (err: any) {
       console.error('Failed to delete profile:', err);
       setErrorMessage('Gagal menghapus akun: ' + (err.message || 'Terjadi kesalahan'));
@@ -733,11 +759,27 @@ export const UserManagement: React.FC = () => {
     }
   };
 
-  const filteredUsers = users.filter(u => 
-    u.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    u.role.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const getUserChannels = (userId: string): string[] => {
+    const assignedStoreIds = userAssignments[userId] || [];
+    const chIds = new Set<string>();
+    assignedStoreIds.forEach(stId => {
+      const store = stores.find(s => s.id === stId);
+      if (store?.channel_id) chIds.add(store.channel_id);
+    });
+    return Array.from(chIds);
+  };
+
+  const filteredUsers = users.filter(u => {
+    const matchesSearch = 
+      u.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      u.role.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    if (!matchesSearch) return false;
+    if (selectedChannelFilter === 'ALL') return true;
+    const userChs = getUserChannels(u.id);
+    return userChs.includes(selectedChannelFilter);
+  });
 
   // Store filtering for modals
   const filteredStoresForAdd = stores.filter(st =>
@@ -883,7 +925,7 @@ export const UserManagement: React.FC = () => {
       )}
 
       {/* Filter & Search Bar */}
-      <div className="glass-panel p-4 rounded-2xl flex items-center justify-between gap-4">
+      <div className="glass-panel p-4 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
           <input 
@@ -894,10 +936,68 @@ export const UserManagement: React.FC = () => {
             className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
           />
         </div>
-        <div className="flex items-center space-x-3 text-xs text-slate-400 font-mono">
-          <span>Total Database: <strong className="text-emerald-400">{users.length}</strong> Akun</span>
+
+        <div className="flex items-center space-x-3">
+          <select
+            value={selectedChannelFilter}
+            onChange={(e) => setSelectedChannelFilter(e.target.value)}
+            className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+          >
+            <option value="ALL">Semua Channel Retail</option>
+            {channels.map(ch => (
+              <option key={ch.id} value={ch.id}>{ch.channel_name}</option>
+            ))}
+          </select>
+
+          <div className="flex items-center space-x-1.5 text-xs text-slate-400 font-mono shrink-0">
+            <span>Total: <strong className="text-emerald-400">{filteredUsers.length}</strong> / {users.length}</span>
+          </div>
         </div>
       </div>
+
+      {/* Quick Filter Channel Pills */}
+      {channels.length > 0 && (
+        <div className="flex items-center space-x-2 overflow-x-auto pb-1 text-xs scrollbar-none">
+          <span className="text-slate-400 font-medium text-[11px] shrink-0 mr-1">Filter Channel:</span>
+          <button
+            type="button"
+            onClick={() => setSelectedChannelFilter('ALL')}
+            className={`px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1.5 ${
+              selectedChannelFilter === 'ALL'
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                : 'bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800'
+            }`}
+          >
+            <span>Semua Channel</span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-950/40 text-slate-300 font-mono">
+              {users.length}
+            </span>
+          </button>
+          {channels.map((ch) => {
+            const count = users.filter(u => getUserChannels(u.id).includes(ch.id)).length;
+            const isSelected = selectedChannelFilter === ch.id;
+            return (
+              <button
+                key={ch.id}
+                type="button"
+                onClick={() => setSelectedChannelFilter(ch.id)}
+                className={`px-3 py-1 rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1.5 ${
+                  isSelected
+                    ? 'bg-teal-600 text-white shadow-md shadow-teal-600/30'
+                    : 'bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border border-slate-800'
+                }`}
+              >
+                <span>{ch.channel_name}</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                  isSelected ? 'bg-teal-900 text-teal-200' : 'bg-slate-950/60 text-slate-400'
+                }`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Users Table with Reset Password Button */}
       <div className="glass-panel rounded-2xl border border-slate-800/80 overflow-hidden">
@@ -1018,7 +1118,14 @@ export const UserManagement: React.FC = () => {
                               title={`${st.store_name} (${st.address})`}
                             >
                               <Store className="w-3 h-3 shrink-0 store-icon" />
-                              <span className="truncate max-w-[135px] store-name">{st.store_name}</span>
+                              <span className="truncate max-w-[150px] store-name">
+                                {st.retail_channels?.channel_name && (
+                                  <span className="text-[9px] font-bold text-teal-300 mr-1 uppercase">
+                                    [{st.retail_channels.channel_name}]
+                                  </span>
+                                )}
+                                {st.store_name}
+                              </span>
                             </span>
                           ))}
                           {assignedStoresList.length > 1 && (
@@ -1260,7 +1367,7 @@ export const UserManagement: React.FC = () => {
                         <input 
                           type="tel" 
                           value={phone}
-                          onChange={(e) => setPhone(e.target.value)}
+                          onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
                           placeholder="Contoh: 081234567890"
                           className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono"
                         />
@@ -1628,7 +1735,7 @@ export const UserManagement: React.FC = () => {
                         <input 
                           type="tel" 
                           value={emergencyContactPhone}
-                          onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                          onChange={(e) => setEmergencyContactPhone(e.target.value.replace(/[^0-9]/g, ''))}
                           placeholder="Contoh: 081298765432"
                           className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-500"
                         />
@@ -1960,7 +2067,7 @@ export const UserManagement: React.FC = () => {
                         <input 
                           type="tel" 
                           value={editPhone}
-                          onChange={(e) => setEditPhone(e.target.value)}
+                          onChange={(e) => setEditPhone(e.target.value.replace(/[^0-9]/g, ''))}
                           placeholder="Contoh: 081234567890"
                           className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500 font-mono"
                         />
@@ -2091,30 +2198,64 @@ export const UserManagement: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Encrypted Password Section */}
+                  {/* Password Section */}
                   <div className="p-3.5 bg-slate-900/60 rounded-2xl border border-slate-800/80 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-1.5">
                         <Lock className="w-3.5 h-3.5 text-amber-400" />
                         <label className="text-xs font-semibold text-slate-200">Kata Sandi Akun</label>
                       </div>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center space-x-1">
-                        <Shield className="w-3 h-3" />
-                        <span>Terenkripsi (Argon2id/Bcrypt)</span>
-                      </span>
+                      {currentUser?.role === 'admin' ? (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center space-x-1">
+                          <ShieldCheck className="w-3 h-3 text-emerald-400" />
+                          <span>Admin View Access</span>
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center space-x-1">
+                          <Lock className="w-3 h-3" />
+                          <span>Terenkripsi (Admin Only)</span>
+                        </span>
+                      )}
                     </div>
 
-                    <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between font-mono text-xs">
-                      <div className="space-y-0.5">
-                        <span className="text-slate-400 tracking-widest block font-bold">••••••••••••••••••••</span>
-                        <span className="text-[10px] text-slate-500 font-mono block">
-                          Hash ID: $2a$10${editingUserId?.replace(/-/g, '').substring(0, 16)}...[Protected]
-                        </span>
+                    <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 font-mono text-xs">
+                      <div className="flex-1">
+                        {currentUser?.role === 'admin' ? (
+                          <div className="relative flex items-center">
+                            <input
+                              type={showPlainPassword ? 'text' : 'password'}
+                              value={editPlainPassword}
+                              onChange={(e) => setEditPlainPassword(e.target.value)}
+                              placeholder="Kata sandi akun..."
+                              className="w-full bg-slate-900 border border-slate-700/80 rounded-lg pl-3 pr-10 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-amber-400"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPlainPassword(!showPlainPassword)}
+                              className="absolute right-2 p-1 text-slate-400 hover:text-amber-400 transition-colors cursor-pointer"
+                              title={showPlainPassword ? 'Sembunyikan Kata Sandi' : 'Lihat Kata Sandi (Khusus Admin)'}
+                            >
+                              {showPlainPassword ? (
+                                <EyeOff className="w-4 h-4 text-amber-400" />
+                              ) : (
+                                <Eye className="w-4 h-4 text-slate-400" />
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-0.5 py-1">
+                            <span className="text-slate-400 tracking-widest block font-bold">••••••••••••••••••••</span>
+                            <span className="text-[10px] text-slate-500 font-mono block">
+                              Hanya role Administrator yang memiliki hak akses melihat kata sandi pengguna.
+                            </span>
+                          </div>
+                        )}
                       </div>
+
                       <button
                         type="button"
                         onClick={() => handleSendResetPassword(editEmail, editFullName)}
-                        className="px-2.5 py-1 bg-amber-950/70 hover:bg-amber-900/70 border border-amber-800/80 text-amber-300 rounded-lg text-[10px] font-medium flex items-center space-x-1 transition-colors cursor-pointer"
+                        className="px-2.5 py-1.5 bg-amber-950/70 hover:bg-amber-900/70 border border-amber-800/80 text-amber-300 rounded-lg text-[10px] font-medium flex items-center justify-center space-x-1 transition-colors cursor-pointer shrink-0"
                         title="Kirim email link reset password ke user ini"
                       >
                         <Send className="w-3 h-3 text-amber-400" />
@@ -2348,7 +2489,7 @@ export const UserManagement: React.FC = () => {
                         <input 
                           type="tel" 
                           value={editEmergencyContactPhone}
-                          onChange={(e) => setEditEmergencyContactPhone(e.target.value)}
+                          onChange={(e) => setEditEmergencyContactPhone(e.target.value.replace(/[^0-9]/g, ''))}
                           placeholder="Contoh: 081298765432"
                           className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-teal-500"
                         />

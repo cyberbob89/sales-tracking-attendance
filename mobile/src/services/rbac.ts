@@ -12,6 +12,8 @@ export type RolePermissionsMap = Record<string, MenuPermission>;
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, RolePermissionsMap> = {
   admin: {
+    login_web: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    login_mobile: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     dashboard: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     users: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     assignments: { can_view: true, can_create: true, can_edit: true, can_delete: true },
@@ -57,6 +59,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, RolePermissionsMap> = {
     settings_theme: { can_view: true, can_create: true, can_edit: true, can_delete: true },
   },
   team_leader: {
+    login_web: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    login_mobile: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     dashboard: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     users: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     assignments: { can_view: true, can_create: false, can_edit: false, can_delete: false },
@@ -102,6 +106,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, RolePermissionsMap> = {
     settings_theme: { can_view: true, can_create: false, can_edit: true, can_delete: false },
   },
   sales: {
+    login_web: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    login_mobile: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     dashboard: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     users: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     assignments: { can_view: true, can_create: false, can_edit: false, can_delete: false },

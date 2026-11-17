@@ -18,6 +18,7 @@ import {
   Check
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
+import { formatNominalInput, parseNominalInput } from '../../../lib/formatters';
 import { FocusProductSetting } from '../types';
 
 interface ProductOption {
@@ -45,7 +46,22 @@ export const FocusProductSettingsTab: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // Form State
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    program_name: string;
+    period_month: number;
+    period_year: number | '';
+    product_id: string;
+    variant_id: string;
+    target_qty: number | '';
+    target_nominal: number;
+    reward_type: 'per_unit' | 'fixed_bonus';
+    reward_amount: number;
+    max_reward_amount: number;
+    start_date: string;
+    end_date: string;
+    description: string;
+    is_active: boolean;
+  }>({
     program_name: '',
     period_month: now.getMonth() + 1,
     period_year: now.getFullYear(),
@@ -55,6 +71,7 @@ export const FocusProductSettingsTab: React.FC = () => {
     target_nominal: 5000000,
     reward_type: 'per_unit' as 'per_unit' | 'fixed_bonus',
     reward_amount: 50000,
+    max_reward_amount: 0,
     start_date: new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0],
     end_date: new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0],
     description: '',
@@ -145,6 +162,7 @@ export const FocusProductSettingsTab: React.FC = () => {
       target_nominal: 5000000,
       reward_type: 'per_unit',
       reward_amount: 50000,
+      max_reward_amount: 0,
       start_date: new Date(selectedYear, selectedMonth - 1, 1).toISOString().split('T')[0],
       end_date: new Date(selectedYear, selectedMonth, 0).toISOString().split('T')[0],
       description: 'Program insentif khusus penjualan produk fokus perusahaan. Masuk ke slip payroll.',
@@ -167,6 +185,7 @@ export const FocusProductSettingsTab: React.FC = () => {
       target_nominal: Number(item.target_nominal),
       reward_type: item.reward_type,
       reward_amount: Number(item.reward_amount),
+      max_reward_amount: item.max_reward_amount ? Number(item.max_reward_amount) : 0,
       start_date: item.start_date,
       end_date: item.end_date,
       description: item.description || '',
@@ -198,6 +217,14 @@ export const FocusProductSettingsTab: React.FC = () => {
       setErrorMsg('Silakan pilih produk fokus.');
       return;
     }
+    if (!formData.period_year || Number(formData.period_year) < 2026) {
+      setErrorMsg('Tahun periode minimal 2026.');
+      return;
+    }
+    if (!formData.target_qty || Number(formData.target_qty) < 1) {
+      setErrorMsg('Target penjualan minimum harus minimal 1 unit.');
+      return;
+    }
 
     setIsSaving(true);
     setErrorMsg(null);
@@ -213,6 +240,7 @@ export const FocusProductSettingsTab: React.FC = () => {
         target_nominal: Number(formData.target_nominal),
         reward_type: formData.reward_type,
         reward_amount: Number(formData.reward_amount),
+        max_reward_amount: formData.max_reward_amount && Number(formData.max_reward_amount) > 0 ? Number(formData.max_reward_amount) : null,
         start_date: formData.start_date,
         end_date: formData.end_date,
         description: formData.description.trim() || null,
@@ -463,12 +491,26 @@ export const FocusProductSettingsTab: React.FC = () => {
                       )}
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <span className="inline-block px-2.5 py-1 bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-lg font-bold font-mono text-xs">
-                        Rp {Number(item.reward_amount).toLocaleString('id-ID')}
-                        <span className="text-[10px] font-normal text-amber-400/80 ml-1">
-                          /{item.reward_type === 'per_unit' ? 'unit' : 'lump sum'}
+                      <div className="inline-block text-right">
+                        <span className="inline-block px-2.5 py-1 bg-amber-500/15 border border-amber-500/30 text-amber-300 rounded-lg font-bold font-mono text-xs">
+                          Rp {Number(item.reward_amount).toLocaleString('id-ID')}
+                          <span className="text-[10px] font-normal text-amber-400/80 ml-1">
+                            /{item.reward_type === 'per_unit' ? 'unit' : 'lump sum'}
+                          </span>
                         </span>
-                      </span>
+                        {Number(item.max_reward_amount) > 0 ? (
+                          <div className="text-[10.5px] text-amber-400 font-mono mt-1 font-semibold flex items-center justify-end gap-1">
+                            <span className="text-slate-400 font-normal">Maks:</span>
+                            <span className="bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
+                              Rp {Number(item.max_reward_amount).toLocaleString('id-ID')}
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="text-[9.5px] text-slate-500 font-mono mt-0.5">
+                            Tanpa Batas Maks.
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-slate-300 font-mono text-[11px]">
                       {item.start_date} s/d {item.end_date}
@@ -576,12 +618,18 @@ export const FocusProductSettingsTab: React.FC = () => {
                     Tahun <span className="text-red-400">*</span>
                   </label>
                   <input
-                    type="number"
-                    min="2026"
-                    max="2035"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="2026"
                     required
-                    value={formData.period_year}
-                    onChange={e => setFormData({ ...formData, period_year: Number(e.target.value) })}
+                    value={formData.period_year === '' ? '' : formData.period_year}
+                    onChange={e => {
+                      const clean = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
+                      setFormData(prev => ({
+                        ...prev,
+                        period_year: clean === '' ? '' : parseInt(clean, 10)
+                      }));
+                    }}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500 font-mono"
                   />
                 </div>
@@ -632,11 +680,18 @@ export const FocusProductSettingsTab: React.FC = () => {
                     Target Penjualan Minimum (Unit) <span className="text-red-400">*</span>
                   </label>
                   <input
-                    type="number"
-                    min="1"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="1"
                     required
-                    value={formData.target_qty}
-                    onChange={e => setFormData({ ...formData, target_qty: Number(e.target.value) })}
+                    value={formData.target_qty === '' ? '' : formData.target_qty}
+                    onChange={e => {
+                      const clean = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
+                      setFormData(prev => ({
+                        ...prev,
+                        target_qty: clean === '' ? '' : parseInt(clean, 10)
+                      }));
+                    }}
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500 font-mono"
                   />
                   <span className="text-[11px] text-slate-400 mt-1 block">
@@ -649,17 +704,17 @@ export const FocusProductSettingsTab: React.FC = () => {
                     Target Omset Nominal (Rp, Opsional)
                   </label>
                   <input
-                    type="number"
-                    min="0"
-                    step="100000"
-                    value={formData.target_nominal}
-                    onChange={e => setFormData({ ...formData, target_nominal: Number(e.target.value) })}
+                    type="text"
+                    inputMode="numeric"
+                    value={formData.target_nominal ? formatNominalInput(formData.target_nominal) : ''}
+                    onChange={e => setFormData({ ...formData, target_nominal: parseNominalInput(e.target.value) })}
+                    placeholder="Contoh: 10.000.000"
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500 font-mono"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-300 mb-1">
                     Skema Perhitungan Insentif <span className="text-red-400">*</span>
@@ -681,15 +736,68 @@ export const FocusProductSettingsTab: React.FC = () => {
                   <div className="relative">
                     <span className="absolute left-3 top-2 text-xs text-slate-400 font-bold">Rp</span>
                     <input
-                      type="number"
-                      min="0"
-                      step="5000"
+                      type="text"
+                      inputMode="numeric"
                       required
-                      value={formData.reward_amount}
-                      onChange={e => setFormData({ ...formData, reward_amount: Number(e.target.value) })}
+                      value={formData.reward_amount ? formatNominalInput(formData.reward_amount) : ''}
+                      onChange={e => setFormData({ ...formData, reward_amount: parseNominalInput(e.target.value) })}
+                      placeholder="Contoh: 10.000"
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500 font-mono"
                     />
                   </div>
+                </div>
+              </div>
+
+              {/* Maksimum Insentif (Cap / Plafon) */}
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Maksimum Insentif yang Dapat Diberikan (Rp, Opsional)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-xs text-slate-400 font-bold">Rp</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={formData.max_reward_amount ? formatNominalInput(formData.max_reward_amount) : ''}
+                    onChange={e => setFormData({ ...formData, max_reward_amount: parseNominalInput(e.target.value) })}
+                    placeholder="Contoh: 50.000 (Kosongkan atau 0 jika tanpa batas maksimal)"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-white text-xs focus:outline-none focus:border-amber-500 font-mono"
+                  />
+                </div>
+                <div className="flex items-center justify-between mt-1 text-[11px] text-slate-400">
+                  <span>Plafon batas atas total insentif yang dapat diterima sales untuk program ini.</span>
+                  {Number(formData.max_reward_amount) > 0 ? (
+                    <span className="text-amber-400 font-semibold font-mono">
+                      Maks: Rp {Number(formData.max_reward_amount).toLocaleString('id-ID')}
+                    </span>
+                  ) : (
+                    <span className="text-slate-500">Tanpa Batas (Unlimited)</span>
+                  )}
+                </div>
+
+                {/* Simulasi Live Perhitungan Capping */}
+                <div className="mt-2 p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-[11px] text-amber-200 space-y-1">
+                  <div className="font-semibold text-amber-300 flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    <span>Simulasi Perhitungan Insentif:</span>
+                  </div>
+                  <p className="text-slate-300 leading-relaxed pl-5">
+                    {Number(formData.max_reward_amount) > 0 ? (
+                      formData.reward_type === 'per_unit' ? (
+                        <>
+                          Jika sales menjual 6 unit: 6 × Rp {Number(formData.reward_amount).toLocaleString('id-ID')} = Rp {(6 * Number(formData.reward_amount)).toLocaleString('id-ID')}. Karena ada plafon maksimal <strong>Rp {Number(formData.max_reward_amount).toLocaleString('id-ID')}</strong>, sales tetap akan menerima <strong>Rp {Number(formData.max_reward_amount).toLocaleString('id-ID')}</strong> (bukan Rp {(6 * Number(formData.reward_amount)).toLocaleString('id-ID')}).
+                        </>
+                      ) : (
+                        <>
+                          Bonus lumpsum sebesar Rp {Number(formData.reward_amount).toLocaleString('id-ID')} dibatasi maksimal Rp {Number(formData.max_reward_amount).toLocaleString('id-ID')}.
+                        </>
+                      )
+                    ) : (
+                      <>
+                        Tanpa batas maksimal: insentif dihitung penuh secara linear ({formData.reward_type === 'per_unit' ? `Rp ${Number(formData.reward_amount).toLocaleString('id-ID')}/unit terjual` : 'Lump sum'}).
+                      </>
+                    )}
+                  </p>
                 </div>
               </div>
 
