@@ -28,6 +28,7 @@ type Config struct {
 	SMTPPassword        string
 	SMTPFromEmail       string
 	SMTPFromName        string
+	GeminiAPIKey        string
 }
 
 func LoadConfig() (*Config, error) {
@@ -62,6 +63,7 @@ func LoadConfig() (*Config, error) {
 		SMTPPassword:       getEnv("SMTP_PASSWORD", "Sandi208906*"),
 		SMTPFromEmail:      getEnv("SMTP_FROM_EMAIL", "bob.bobs8919@gmail.com"),
 		SMTPFromName:       getEnv("SMTP_FROM_NAME", "Tim HRD & Rekrutmen"),
+		GeminiAPIKey:       getEnv("GEMINI_API_KEY", ""),
 	}
 
 	return cfg, nil

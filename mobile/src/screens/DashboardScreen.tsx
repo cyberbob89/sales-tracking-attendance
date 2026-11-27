@@ -14,6 +14,7 @@ import { supabase } from '../services/supabase';
 import { UserProfile, StoreItem, MonthlyOmsetHistory, RolePermissionsMap, UmrohCandidate } from '../types';
 import { formatIDR, getMonthName } from '../services/api';
 import { canAccessMenu } from '../services/rbac';
+import { VirtualAssistantModal } from '../components/VirtualAssistantModal';
 
 interface DashboardScreenProps {
   user: UserProfile;
@@ -39,6 +40,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [totalOmset, setTotalOmset] = useState(0);
   const [todayAttStatus, setTodayAttStatus] = useState<string | null>(null);
   const [umrohCandidates, setUmrohCandidates] = useState<UmrohCandidate[]>([]);
+  const [showLocalAssistant, setShowLocalAssistant] = useState(false);
 
   // History State
   const [historyList, setHistoryList] = useState<MonthlyOmsetHistory[]>([]);
@@ -543,6 +545,31 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </View>
         </View>
       </View>
+
+      {/* Virtual Assistant AI Banner Card */}
+      <TouchableOpacity
+        style={styles.aiAssistantBanner}
+        onPress={() => setShowLocalAssistant(true)}
+        activeOpacity={0.8}
+      >
+        <View style={styles.aiAssistantLeft}>
+          <View style={styles.aiAssistantIconBox}>
+            <Ionicons name="sparkles" size={18} color="#10b981" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text style={styles.aiAssistantTitle}>Virtual Assistant AI</Text>
+              <View style={styles.aiAssistantBadge}>
+                <Text style={styles.aiAssistantBadgeText}>Live Database</Text>
+              </View>
+            </View>
+            <Text style={styles.aiAssistantSubtitle}>
+              Tanya penempatan toko, absensi hari ini, produk fokus & tips sales
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color="#10b981" />
+      </TouchableOpacity>
 
       {/* KPI Konsolidasi Card (BULAN BERJALAN) */}
       <View style={styles.kpiCard}>
@@ -1202,6 +1229,14 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </ScrollView>
         </View>
       </Modal>
+      {/* Virtual Assistant Modal in Dashboard */}
+      {showLocalAssistant && (
+        <VirtualAssistantModal
+          visible={showLocalAssistant}
+          onClose={() => setShowLocalAssistant(false)}
+          user={user}
+        />
+      )}
     </ScrollView>
   );
 };
@@ -1216,6 +1251,58 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1e293b',
     marginBottom: 16,
+  },
+  aiAssistantBanner: {
+    backgroundColor: '#09151e',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.35)',
+    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  aiAssistantLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  aiAssistantIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiAssistantTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#fff',
+  },
+  aiAssistantBadge: {
+    backgroundColor: 'rgba(16, 185, 129, 0.2)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 0.5,
+    borderColor: 'rgba(16, 185, 129, 0.4)',
+  },
+  aiAssistantBadgeText: {
+    fontSize: 9,
+    color: '#10b981',
+    fontWeight: '700',
+  },
+  aiAssistantSubtitle: {
+    fontSize: 11,
+    color: '#94a3b8',
+    marginTop: 2,
+    lineHeight: 15,
   },
   bannerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bannerGreeting: { fontSize: 16, fontWeight: '700', color: '#fff' },

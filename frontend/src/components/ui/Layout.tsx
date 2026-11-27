@@ -23,6 +23,7 @@ import {
   Briefcase,
   CreditCard,
   ClipboardCheck,
+  Boxes,
   User,
   ChevronUp,
   ChevronDown,
@@ -35,6 +36,8 @@ import { useRbacStore } from '../../features/settings/store/useRbacStore';
 import { ThemePickerModal } from '../../features/theme/components/ThemePickerModal';
 import { NotificationDropdown } from '../../features/notifications/components/NotificationDropdown';
 import { UserProfileModal } from '../../features/auth/components/UserProfileModal';
+import { VirtualAssistantWidget } from '../../features/assistant/components/VirtualAssistantWidget';
+import { useAssistantStore } from '../../features/assistant/store/useAssistantStore';
 
 export type UserPresenceStatus = 'online' | 'field' | 'break' | 'offline';
 
@@ -121,6 +124,7 @@ export const Layout: React.FC<LayoutProps> = ({
     mpp: true,
     payroll: true,
     reports: true,
+    stock_opname: true,
     operational_reports: true,
     targets: false,
     incentives: false,
@@ -229,6 +233,17 @@ export const Layout: React.FC<LayoutProps> = ({
         { id: 'omset', label: 'Laporan Omset', rbacMenuId: 'report_omset' },
         { id: 'focus_products', label: 'Laporan Produk Fokus', rbacMenuId: 'report_focus_products' },
         { id: 'focus_settings', label: 'Setting Produk Fokus', rbacMenuId: 'report_focus_settings' },
+      ]
+    },
+    { 
+      id: 'stock_opname', 
+      label: 'Stock Opname', 
+      icon: Boxes,
+      badge: 'STOK',
+      subItems: [
+        { id: 'initial', label: 'Stok Awal Toko', rbacMenuId: 'stock_opname_initial' },
+        { id: 'count', label: 'Input Stock Opname', rbacMenuId: 'stock_opname_count' },
+        { id: 'report', label: 'Laporan Stock Opname', rbacMenuId: 'stock_opname_report' },
       ]
     },
     { 
@@ -705,6 +720,16 @@ export const Layout: React.FC<LayoutProps> = ({
               <span className="text-[11px] font-mono opacity-80">Supabase Connected</span>
             </div>
 
+            {/* Virtual Assistant Header Launcher */}
+            <button
+              onClick={() => useAssistantStore.getState().toggleOpen()}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:border-emerald-400 transition-all shadow-sm"
+              title="Tanya Virtual Assistant AI"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+              <span className="hidden sm:inline font-semibold">AI Assistant</span>
+            </button>
+
             {/* In-App Notifications Dropdown */}
             <NotificationDropdown onNavigateTab={onTabChange} />
           </div>
@@ -727,6 +752,9 @@ export const Layout: React.FC<LayoutProps> = ({
         isOpen={showProfileModal}
         onClose={() => setShowProfileModal(false)}
       />
+
+      {/* Floating Virtual Assistant Widget */}
+      <VirtualAssistantWidget />
     </div>
   );
 };

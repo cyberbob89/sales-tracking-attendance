@@ -1,4 +1,4 @@
-.PHONY: help setup dev dev-andro dev-ios dev-all docker-up docker-down docker-logs db-migrate db-seed db-rollback db-reset backend-run backend-build backend-test frontend-dev frontend-build android-open ios-open clean
+.PHONY: help setup dev dev-andro dev-ios dev-all all docker-up docker-down docker-logs db-migrate db-seed db-rollback db-reset backend-run backend-build backend-test frontend-dev frontend-build android-open ios-open clean
 
 # Variables
 DB_USER ?= postgres
@@ -95,6 +95,7 @@ dev-ios:
 	cd $(BACKEND_DIR) && go run cmd/api/main.go
 
 ## dev-all: Menjalankan Backend Go, Web Admin React, dan ADB Port Forwarding sekaligus
+all: dev-all
 dev-all:
 	@printf "$(CYAN)================================================================$(RESET)\n"
 	@printf "$(GREEN)  Starting FULL STACK: Backend Go + Web Admin React + Android Bridge$(RESET)\n"

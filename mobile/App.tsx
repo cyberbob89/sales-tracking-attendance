@@ -33,6 +33,7 @@ import {
   STATUS_CONFIG,
 } from './src/components/UserProfileMenuModal';
 import { UserProfileDetailModal } from './src/components/UserProfileDetailModal';
+import { VirtualAssistantModal } from './src/components/VirtualAssistantModal';
 import { supabase } from './src/services/supabase';
 import { fetchRolePermissions, canAccessMenu, RolePermissionsMap } from './src/services/rbac';
 import { fetchUserNotifications } from './src/services/approval';
@@ -91,6 +92,7 @@ function MainApp() {
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [showProfileMenuModal, setShowProfileMenuModal] = useState(false);
   const [showProfileDetailModal, setShowProfileDetailModal] = useState(false);
+  const [showAssistantModal, setShowAssistantModal] = useState(false);
   const [availabilityStatus, setAvailabilityStatus] = useState<AvailabilityStatus>('online');
 
   const loadNotificationsCount = useCallback(async (userId: string) => {
@@ -330,6 +332,22 @@ function MainApp() {
             )}
           </TouchableOpacity>
 
+          {/* Virtual Assistant AI Button */}
+          <TouchableOpacity
+            style={[
+              styles.notifBtn,
+              {
+                borderColor: 'rgba(16, 185, 129, 0.4)',
+                backgroundColor: 'rgba(16, 185, 129, 0.12)',
+              },
+            ]}
+            onPress={() => setShowAssistantModal(true)}
+            activeOpacity={0.7}
+            accessibilityLabel="Virtual Assistant AI"
+          >
+            <Ionicons name="sparkles" size={18} color="#10b981" />
+          </TouchableOpacity>
+
           {/* User Profile Avatar / Menu Trigger Button */}
           <TouchableOpacity
             style={styles.profileTriggerBtn}
@@ -398,6 +416,32 @@ function MainApp() {
             }
           }}
         />
+      )}
+
+      {/* Virtual Assistant AI Modal */}
+      {showAssistantModal && user && (
+        <VirtualAssistantModal
+          visible={showAssistantModal}
+          user={user}
+          onClose={() => setShowAssistantModal(false)}
+        />
+      )}
+
+      {/* Floating Logo Button to Start Chat with Virtual Assistant */}
+      {!showAssistantModal && user && (
+        <TouchableOpacity
+          style={styles.floatingAssistantBtn}
+          onPress={() => setShowAssistantModal(true)}
+          activeOpacity={0.85}
+          accessibilityLabel="Start Chat dengan Virtual Assistant"
+        >
+          <View style={styles.floatingAssistantInner}>
+            <Ionicons name="sparkles" size={22} color="#ffffff" />
+            <View style={styles.floatingAssistantBadge}>
+              <Text style={styles.floatingAssistantBadgeText}>AI</Text>
+            </View>
+          </View>
+        </TouchableOpacity>
       )}
 
       {/* Dynamic Bottom Navigation Bar conforming to RBAC permissions */}
@@ -717,4 +761,41 @@ const styles = StyleSheet.create({
   navItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   navText: { fontSize: 9, color: '#64748b', marginTop: 3, fontWeight: '500' },
   navTextActive: { color: '#10b981', fontWeight: '700' },
+  floatingAssistantBtn: {
+    position: 'absolute',
+    bottom: 65,
+    right: 18,
+    zIndex: 9999,
+    shadowColor: '#10b981',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  floatingAssistantInner: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#059669',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#34d399',
+  },
+  floatingAssistantBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    backgroundColor: '#020617',
+    borderWidth: 1.5,
+    borderColor: '#10b981',
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+  },
+  floatingAssistantBadgeText: {
+    color: '#10b981',
+    fontSize: 8,
+    fontWeight: '900',
+  },
 });

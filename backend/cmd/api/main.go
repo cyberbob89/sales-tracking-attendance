@@ -81,19 +81,22 @@ func main() {
 	emailHandler := handler.NewEmailHandler(emailService)
 	uploadService := service.NewUploadService(cfg)
 	uploadHandler := handler.NewUploadHandler(uploadService)
+	assistantService := service.NewAssistantService(cfg, pgPool)
+	assistantHandler := handler.NewAssistantHandler(assistantService)
 
 	// 6. Setup Router
 	router := delivery.SetupRouter(delivery.RouterParams{
-		Config:         cfg,
-		AuthMiddleware: authMiddleware,
-		AuthHandler:    authHandler,
-		AttHandler:     attHandler,
-		TxHandler:      txHandler,
-		DashHandler:    dashHandler,
-		AdminHandler:   adminHandler,
-		VoipHandler:    voipHandler,
-		EmailHandler:   emailHandler,
-		UploadHandler:  uploadHandler,
+		Config:           cfg,
+		AuthMiddleware:   authMiddleware,
+		AuthHandler:      authHandler,
+		AttHandler:       attHandler,
+		TxHandler:        txHandler,
+		DashHandler:      dashHandler,
+		AdminHandler:     adminHandler,
+		VoipHandler:      voipHandler,
+		EmailHandler:     emailHandler,
+		UploadHandler:    uploadHandler,
+		AssistantHandler: assistantHandler,
 	})
 
 	server := &http.Server{

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -13,6 +14,9 @@ func NewPostgresPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, er
 	if err != nil {
 		return nil, fmt.Errorf("unable to parse database config: %w", err)
 	}
+
+	// Enable simple protocol mode to prevent prepared statement conflicts with Supabase PgBouncer pooler
+	config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
 
 	config.MaxConns = 25
 	config.MinConns = 5

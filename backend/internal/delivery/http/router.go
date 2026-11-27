@@ -22,6 +22,7 @@ type RouterParams struct {
 	VoipHandler     *handler.VoipHandler
 	EmailHandler    *handler.EmailHandler
 	UploadHandler   *handler.UploadHandler
+	AssistantHandler *handler.AssistantHandler
 }
 
 func SetupRouter(p RouterParams) *gin.Engine {
@@ -84,6 +85,15 @@ func SetupRouter(p RouterParams) *gin.Engine {
 				voipGroup.GET("/call/:call_id", p.VoipHandler.GetCallStatus)
 				voipGroup.POST("/hangup", p.VoipHandler.HangupCall)
 				voipGroup.POST("/dtmf", p.VoipHandler.SendDTMF)
+			}
+		}
+
+		// Virtual Assistant Endpoints (Interactive AI & Database Context Analyzer)
+		if p.AssistantHandler != nil {
+			assistantGroup := api.Group("/assistant")
+			{
+				assistantGroup.GET("/status", p.AssistantHandler.HandleStatus)
+				assistantGroup.POST("/chat", p.AssistantHandler.HandleChat)
 			}
 		}
 

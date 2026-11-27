@@ -660,26 +660,45 @@ export const ReportView: React.FC = () => {
     };
   });
 
-  // Aggregation for Total Bulan Berjalan per Penugasan (Bukan Per Tanggal)
+  // Aggregation for Total Bulan Berjalan per Toko Cabang (Digabung per Toko, bukan per Sales)
   const monthlyPlacements: MonthlyPlacementItem[] = [];
-  const processedKeys = new Set<string>();
+  const processedStoreIds = new Set<string>();
 
-  // 1. Process active user_store_assignments
-  effectiveAssignments.forEach((asg) => {
-    const u = effectiveSalesStaff.find(s => s.id === asg.user_id);
-    const st = effectiveStores.find(store => store.id === asg.store_id);
-    if (!u || !st) return;
+  const buildStoreMonthlyItem = (storeId: string): MonthlyPlacementItem | null => {
+    if (processedStoreIds.has(storeId)) return null;
+    processedStoreIds.add(storeId);
 
-    const key = `${asg.user_id}_${asg.store_id}`;
-    processedKeys.add(key);
+    const sampleTx = effectiveTransactions.find(t => t.store_id === storeId);
+    const st = effectiveStores.find(store => store.id === storeId) || (sampleTx ? {
+      id: storeId,
+      store_code: sampleTx.stores?.store_code || 'STR',
+      store_name: sampleTx.stores?.store_name || 'Cabang Toko',
+      address: sampleTx.stores?.address || '',
+    } : null);
+    if (!st) return null;
 
-    const relatedTxs = effectiveTransactions.filter(t => t.user_id === asg.user_id && t.store_id === asg.store_id);
+    const relatedTxs = effectiveTransactions.filter(t => t.store_id === storeId);
     const totalOmset = relatedTxs.reduce((acc, t) => acc + Number(t.total_omset), 0);
     const storeTarget = storeTargetsMap[st.id] || 0;
     const achievementPct = storeTarget > 0 ? (totalOmset / storeTarget) * 100 : 0;
 
     let lastUpdatedAt: string | null = null;
     let lastUpdatedByName: string = '-';
+    let primaryTxId: string | undefined = undefined;
+    let fallbackUserId = user?.id || '';
+    let fallbackUserName = user?.full_name || 'Sales';
+    let fallbackUserEmail = user?.email || '';
+
+    const storeAssignment = effectiveAssignments.find(a => a.store_id === storeId);
+    if (storeAssignment) {
+      const assignedUser = effectiveSalesStaff.find(s => s.id === storeAssignment.user_id);
+      if (assignedUser) {
+        fallbackUserId = assignedUser.id;
+        fallbackUserName = assignedUser.full_name;
+        fallbackUserEmail = assignedUser.email;
+      }
+    }
+
     if (relatedTxs.length > 0) {
       const sortedTxs = [...relatedTxs].sort((a, b) => {
         const timeA = new Date(a.updated_at || a.transaction_date).getTime();
@@ -687,15 +706,19 @@ export const ReportView: React.FC = () => {
         return timeB - timeA;
       });
       const latestTx = sortedTxs[0];
+      primaryTxId = latestTx.id;
       lastUpdatedAt = latestTx.updated_at || latestTx.transaction_date;
-      lastUpdatedByName = latestTx.updated_by_name || latestTx.profiles?.full_name || u.full_name || 'System';
+      lastUpdatedByName = latestTx.updated_by_name || latestTx.profiles?.full_name || fallbackUserName || 'System';
+      fallbackUserId = latestTx.user_id || fallbackUserId;
+      fallbackUserName = latestTx.profiles?.full_name || fallbackUserName;
+      fallbackUserEmail = latestTx.profiles?.email || fallbackUserEmail;
     }
 
-    monthlyPlacements.push({
-      key,
-      userId: u.id,
-      userName: u.full_name,
-      userEmail: u.email,
+    return {
+      key: storeId,
+      userId: fallbackUserId,
+      userName: fallbackUserName,
+      userEmail: fallbackUserEmail,
       storeId: st.id,
       storeCode: st.store_code,
       storeName: st.store_name,
@@ -707,78 +730,31 @@ export const ReportView: React.FC = () => {
       storeTargetNominal: storeTarget,
       achievementPct: achievementPct,
       txCount: relatedTxs.length,
-      primaryTxId: relatedTxs.length > 0 ? relatedTxs[0].id : undefined,
+      primaryTxId,
       lastUpdatedAt,
       lastUpdatedByName,
-    });
+    };
+  };
+
+  // 1. Process all stores in effectiveStores (tampilkan seluruh toko & masing-masing channel retail)
+  effectiveStores.forEach((st) => {
+    const item = buildStoreMonthlyItem(st.id);
+    if (item) monthlyPlacements.push(item);
   });
 
-  // 2. Also capture transactions that might not be in assignment table
+  // 2. Also capture stores from transactions that might not be in effectiveStores
   effectiveTransactions.forEach((tx) => {
-    const key = `${tx.user_id}_${tx.store_id}`;
-    if (!processedKeys.has(key)) {
-      processedKeys.add(key);
-
-      const u = effectiveSalesStaff.find(s => s.id === tx.user_id) || {
-        id: tx.user_id,
-        full_name: tx.profiles?.full_name || 'Staf Sales',
-        email: tx.profiles?.email || '-',
-      };
-      const st = effectiveStores.find(store => store.id === tx.store_id) || {
-        id: tx.store_id,
-        store_code: tx.stores?.store_code || 'STR',
-        store_name: tx.stores?.store_name || 'Cabang Toko',
-        address: tx.stores?.address || '',
-      };
-
-      const relatedTxs = effectiveTransactions.filter(t => t.user_id === tx.user_id && t.store_id === tx.store_id);
-      const totalOmset = relatedTxs.reduce((acc, t) => acc + Number(t.total_omset), 0);
-      const storeTarget = storeTargetsMap[st.id] || 0;
-      const achievementPct = storeTarget > 0 ? (totalOmset / storeTarget) * 100 : 0;
-
-      let lastUpdatedAt: string | null = null;
-      let lastUpdatedByName: string = '-';
-      if (relatedTxs.length > 0) {
-        const sortedTxs = [...relatedTxs].sort((a, b) => {
-          const timeA = new Date(a.updated_at || a.transaction_date).getTime();
-          const timeB = new Date(b.updated_at || b.transaction_date).getTime();
-          return timeB - timeA;
-        });
-        const latestTx = sortedTxs[0];
-        lastUpdatedAt = latestTx.updated_at || latestTx.transaction_date;
-        lastUpdatedByName = latestTx.updated_by_name || latestTx.profiles?.full_name || u.full_name || 'System';
-      }
-
-      monthlyPlacements.push({
-        key,
-        userId: u.id,
-        userName: u.full_name,
-        userEmail: u.email,
-        storeId: st.id,
-        storeCode: st.store_code,
-        storeName: st.store_name,
-        storeAddress: st.address || '',
-        month: selectedMonth,
-        year: selectedYear,
-        periodLabel: `Bulan ${selectedMonth}/${selectedYear} (Bulan Berjalan)`,
-        totalOmsetMonth: totalOmset,
-        storeTargetNominal: storeTarget,
-        achievementPct: achievementPct,
-        txCount: relatedTxs.length,
-        primaryTxId: relatedTxs[0]?.id,
-        lastUpdatedAt,
-        lastUpdatedByName,
-      });
-    }
+    const item = buildStoreMonthlyItem(tx.store_id);
+    if (item) monthlyPlacements.push(item);
   });
 
   // Filtered monthly placements
   const filteredMonthlyPlacements = monthlyPlacements.filter(p => {
     const sName = p.storeName.toLowerCase();
     const sCode = p.storeCode.toLowerCase();
-    const uName = p.userName.toLowerCase();
+    const updBy = (p.lastUpdatedByName || '').toLowerCase();
     const search = searchTerm.toLowerCase();
-    return sName.includes(search) || sCode.includes(search) || uName.includes(search);
+    return sName.includes(search) || sCode.includes(search) || updBy.includes(search);
   });
 
   // Filtered daily transactions (from effectiveTransactions)
@@ -1792,9 +1768,9 @@ export const ReportView: React.FC = () => {
       return;
     }
 
-    const headers = "Periode,Nama Sales,Email Sales,Kode Toko,Nama Toko Cabang,Target Omset (IDR),Total Omset Bulan Berjalan (IDR),Pencapaian (%),Last Update By,Last Update Date\n";
+    const headers = "Periode,Kode Toko,Nama Toko Cabang,Target Omset (IDR),Total Omset Bulan Berjalan (IDR),Pencapaian (%),Last Update By,Last Update Date\n";
     const rows = sortedMonthlyPlacements.map(r => {
-      return `"${r.periodLabel}","${r.userName}","${r.userEmail}","${r.storeCode}","${r.storeName}",${r.storeTargetNominal},${r.totalOmsetMonth},"${r.achievementPct.toFixed(1)}%","${r.lastUpdatedByName || '-'}","${formatDateTime(r.lastUpdatedAt)}"`;
+      return `"${r.periodLabel}","${r.storeCode}","${r.storeName}",${r.storeTargetNominal},${r.totalOmsetMonth},"${r.achievementPct.toFixed(1)}%","${r.lastUpdatedByName || '-'}","${formatDateTime(r.lastUpdatedAt)}"`;
     }).join("\n");
 
     const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
@@ -2153,7 +2129,7 @@ export const ReportView: React.FC = () => {
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
               <input 
                 type="text"
-                placeholder="Cari toko atau sales..."
+                placeholder={viewMode === 'monthly' ? 'Cari toko atau kode...' : 'Cari toko atau sales...'}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-teal-500 transition-colors"
@@ -2182,11 +2158,10 @@ export const ReportView: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <table className="w-full text-left text-xs min-w-[960px]">
+              <table className="w-full text-left text-xs min-w-[820px]">
                 <thead className="bg-slate-900/60 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
                   <tr>
                     {renderSortableHeader('Bulan / Periode', 'period', monthlySortField, monthlySortDirection, () => handleToggleMonthlySort('period'))}
-                    {renderSortableHeader('Nama Sales', 'userName', monthlySortField, monthlySortDirection, () => handleToggleMonthlySort('userName'))}
                     {renderSortableHeader('Kode Toko', 'storeCode', monthlySortField, monthlySortDirection, () => handleToggleMonthlySort('storeCode'))}
                     {renderSortableHeader('Toko Cabang Penempatan', 'storeName', monthlySortField, monthlySortDirection, () => handleToggleMonthlySort('storeName'))}
                     {renderSortableHeader('Total Omset', 'totalOmsetMonth', monthlySortField, monthlySortDirection, () => handleToggleMonthlySort('totalOmsetMonth'), 'right')}
@@ -2207,15 +2182,6 @@ export const ReportView: React.FC = () => {
                             <Calendar className="w-3 h-3 text-teal-400 shrink-0" />
                             <span>Bulan {item.month}/{item.year}</span>
                           </span>
-                        </td>
-                        <td className="py-2.5 px-3 font-medium text-white">
-                          <div className="flex items-center space-x-2">
-                            <User className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                            <div className="min-w-0">
-                              <span className="block text-xs font-semibold whitespace-nowrap">{item.userName}</span>
-                              <span className="text-[10px] text-slate-400 font-mono block whitespace-nowrap">{item.userEmail}</span>
-                            </div>
-                          </div>
                         </td>
                         <td className="py-2.5 px-3 font-mono text-teal-400 text-xs whitespace-nowrap font-semibold">{item.storeCode}</td>
                         <td className="py-2.5 px-3">
@@ -2262,7 +2228,7 @@ export const ReportView: React.FC = () => {
                 </tbody>
                 <tfoot className="bg-slate-900/80 font-semibold border-t border-slate-700">
                   <tr>
-                    <td colSpan={4} className="py-2.5 px-3 text-slate-300 text-right whitespace-nowrap">Total Akumulasi Bulan Berjalan:</td>
+                    <td colSpan={3} className="py-2.5 px-3 text-slate-300 text-right whitespace-nowrap">Total Akumulasi Bulan Berjalan:</td>
                     <td className="py-2.5 px-3 text-right font-mono text-emerald-400 text-sm whitespace-nowrap">
                       {formatIDR(grandTotalOmset)}
                     </td>

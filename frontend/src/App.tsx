@@ -9,6 +9,7 @@ import { ProductManagement } from './features/products/components/ProductManagem
 import { TargetManagement } from './features/targets/components/TargetManagement';
 import { ConfigManagement } from './features/config/components/ConfigManagement';
 import { ReportsManagement } from './features/reports/components/ReportsManagement';
+import { StockOpnameManagement } from './features/stock-opname/components/StockOpnameManagement';
 import { ThemePickerView } from './features/theme/components/ThemePickerView';
 import { SettingsView } from './features/settings/components/SettingsView';
 import { IncentiveManagement } from './features/incentives/components/IncentiveManagement';
@@ -44,6 +45,7 @@ export function App() {
       else if (tab === 'benefits') setCurrentSubTab('my_claims');
       else if (tab === 'targets') setCurrentSubTab('sales');
       else if (tab === 'reports') setCurrentSubTab('omset');
+      else if (tab === 'stock_opname') setCurrentSubTab('initial');
       else if (tab === 'incentives') setCurrentSubTab('summary');
       else if (tab === 'operational_reports') setCurrentSubTab('rekap_absensi');
       else setCurrentSubTab('');
@@ -116,6 +118,8 @@ export function App() {
         return <TargetManagement activeView={(currentSubTab || 'sales') as any} onViewChange={setCurrentSubTab as any} />;
       case 'reports':
         return <ReportsManagement activeSubTab={(currentSubTab || 'omset') as any} onSubTabChange={setCurrentSubTab as any} />;
+      case 'stock_opname':
+        return <StockOpnameManagement activeSubTab={(currentSubTab || 'initial') as any} onSubTabChange={setCurrentSubTab as any} />;
       case 'incentives':
         return <IncentiveManagement activeTab={(currentSubTab || 'summary') as any} onTabChange={setCurrentSubTab as any} />;
       case 'operational_reports':
