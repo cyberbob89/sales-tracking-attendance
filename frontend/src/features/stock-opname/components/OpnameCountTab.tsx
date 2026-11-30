@@ -203,6 +203,7 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
     return variants.map((v) => {
       const stock = stocksMap[v.id];
       const initialStock = stock?.initial_stock ?? 0;
+      const receivedQty = stock?.received_qty ?? 0;
       const soldQty = stock?.sold_qty ?? 0;
       const systemStock = stock?.current_stock ?? 0;
       const physicalStock = physicalInputs[v.id] ?? systemStock;
@@ -215,6 +216,7 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
       return {
         variant: v,
         initialStock,
+        receivedQty,
         soldQty,
         systemStock,
         physicalStock,
@@ -344,6 +346,7 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
         opname_id: activeOpnameId,
         variant_id: r.variant.id,
         initial_stock: r.initialStock,
+        received_qty: r.receivedQty,
         sold_qty: r.soldQty,
         system_stock: r.systemStock,
         physical_stock: r.physicalStock,
@@ -658,6 +661,7 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
               <tr className="bg-slate-950/80 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                 <th className="py-3 px-4">SKU & Produk</th>
                 <th className="py-3 px-3 text-right">Stok Awal</th>
+                <th className="py-3 px-3 text-right">Barang Masuk</th>
                 <th className="py-3 px-3 text-right">Terjual</th>
                 <th className="py-3 px-3 text-right">Stok Sistem</th>
                 <th className="py-3 px-3 text-center w-32">Stok Fisik</th>
@@ -669,7 +673,7 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
             <tbody className="divide-y divide-slate-800/80 text-xs">
               {loadingStoreData ? (
                 <tr>
-                  <td colSpan={8} className="py-10 text-center text-slate-400">
+                  <td colSpan={9} className="py-10 text-center text-slate-400">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-400" />
                     Memuat data stok toko...
                   </td>
@@ -688,6 +692,9 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
                     </td>
                     <td className="py-3 px-3 text-right text-slate-400 tabular-nums">
                       {row.initialStock}
+                    </td>
+                    <td className="py-3 px-3 text-right text-sky-400 font-medium tabular-nums">
+                      {row.receivedQty > 0 ? `+${row.receivedQty}` : '0'}
                     </td>
                     <td className="py-3 px-3 text-right text-amber-400 tabular-nums">
                       {row.soldQty > 0 ? `-${row.soldQty}` : '0'}

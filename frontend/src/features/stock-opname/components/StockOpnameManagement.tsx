@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   PackagePlus,
+  Truck,
   ClipboardCheck,
   FileBarChart2,
   Lock
@@ -8,10 +9,11 @@ import {
 import { useAuthStore } from '../../auth/store/useAuthStore';
 import { useRbacStore } from '../../settings/store/useRbacStore';
 import { InitialStockTab } from './InitialStockTab';
+import { GoodsReceivingTab } from './GoodsReceivingTab';
 import { OpnameCountTab } from './OpnameCountTab';
 import { OpnameReportTab } from './OpnameReportTab';
 
-export type StockOpnameSubTab = 'initial' | 'count' | 'report';
+export type StockOpnameSubTab = 'initial' | 'receiving' | 'count' | 'report';
 
 interface StockOpnameManagementProps {
   activeSubTab?: StockOpnameSubTab;
@@ -42,23 +44,31 @@ export const StockOpnameManagement: React.FC<StockOpnameManagementProps> = ({
   };
 
   const canAccessInitial = hasMenuAccess(userRole, 'stock_opname_initial');
+  const canAccessReceiving = hasMenuAccess(userRole, 'stock_opname_receiving');
   const canAccessCount = hasMenuAccess(userRole, 'stock_opname_count');
   const canAccessReport = hasMenuAccess(userRole, 'stock_opname_report');
 
   useEffect(() => {
     if (currentTab === 'initial' && !canAccessInitial) {
-      if (canAccessCount) setCurrentTab('count');
+      if (canAccessReceiving) setCurrentTab('receiving');
+      else if (canAccessCount) setCurrentTab('count');
+      else if (canAccessReport) setCurrentTab('report');
+    } else if (currentTab === 'receiving' && !canAccessReceiving) {
+      if (canAccessInitial) setCurrentTab('initial');
+      else if (canAccessCount) setCurrentTab('count');
       else if (canAccessReport) setCurrentTab('report');
     } else if (currentTab === 'count' && !canAccessCount) {
       if (canAccessInitial) setCurrentTab('initial');
+      else if (canAccessReceiving) setCurrentTab('receiving');
       else if (canAccessReport) setCurrentTab('report');
     } else if (currentTab === 'report' && !canAccessReport) {
       if (canAccessInitial) setCurrentTab('initial');
+      else if (canAccessReceiving) setCurrentTab('receiving');
       else if (canAccessCount) setCurrentTab('count');
     }
-  }, [currentTab, canAccessInitial, canAccessCount, canAccessReport]);
+  }, [currentTab, canAccessInitial, canAccessReceiving, canAccessCount, canAccessReport]);
 
-  if (!canAccessInitial && !canAccessCount && !canAccessReport) {
+  if (!canAccessInitial && !canAccessReceiving && !canAccessCount && !canAccessReport) {
     return (
       <div className="min-h-[500px] flex items-center justify-center p-6">
         <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-8 max-w-md text-center shadow-xl">
@@ -90,6 +100,20 @@ export const StockOpnameManagement: React.FC<StockOpnameManagementProps> = ({
             >
               <PackagePlus className="w-4 h-4" />
               <span>Stok Awal Toko</span>
+            </button>
+          )}
+
+          {canAccessReceiving && (
+            <button
+              onClick={() => handleTabChange('receiving')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-xs transition ${
+                currentTab === 'receiving'
+                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20 font-semibold'
+                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <Truck className="w-4 h-4" />
+              <span>Penerimaan Barang</span>
             </button>
           )}
 
@@ -125,6 +149,7 @@ export const StockOpnameManagement: React.FC<StockOpnameManagementProps> = ({
 
       <div>
         {currentTab === 'initial' && canAccessInitial && <InitialStockTab />}
+        {currentTab === 'receiving' && canAccessReceiving && <GoodsReceivingTab />}
         {currentTab === 'count' && canAccessCount && (
           <OpnameCountTab onCompleted={() => handleTabChange('report')} />
         )}

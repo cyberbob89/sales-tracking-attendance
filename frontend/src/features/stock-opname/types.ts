@@ -36,12 +36,38 @@ export interface StoreStockRow {
   variant_id: string;
   initial_stock: number;
   initial_stock_date: string;
+  received_qty: number;
   sold_qty: number;
   adjustment_qty: number;
   current_stock: number;
   last_opname_at?: string | null;
   updated_by_name?: string | null;
   updated_at?: string;
+}
+
+export interface GoodsReceipt {
+  id: string;
+  receipt_number: string;
+  store_id: string;
+  receipt_date: string;
+  source_location: string;
+  delivery_note_number?: string | null;
+  total_items: number;
+  total_qty: number;
+  notes?: string | null;
+  created_by?: string | null;
+  created_by_name?: string | null;
+  created_at: string;
+  store?: StoreOption;
+}
+
+export interface GoodsReceiptItem {
+  id?: string;
+  receipt_id?: string;
+  variant_id: string;
+  quantity: number;
+  notes?: string | null;
+  variant?: ProductVariantOption;
 }
 
 export type OpnameItemStatus = 'match' | 'plus' | 'minus';
@@ -77,6 +103,7 @@ export interface StockOpnameItem {
   opname_id?: string;
   variant_id: string;
   initial_stock: number;
+  received_qty: number;
   sold_qty: number;
   system_stock: number;
   physical_stock: number;

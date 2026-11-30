@@ -196,6 +196,7 @@ export const InitialStockTab: React.FC = () => {
 
   const kpi = useMemo(() => {
     let totalInitial = 0;
+    let totalReceived = 0;
     let totalSold = 0;
     let totalCurrent = 0;
     let configuredSku = 0;
@@ -203,19 +204,21 @@ export const InitialStockTab: React.FC = () => {
     variants.forEach((v) => {
       const existing = stocksMap[v.id];
       const initVal = draftInitial[v.id] ?? existing?.initial_stock ?? 0;
+      const receivedVal = existing?.received_qty ?? 0;
       const soldVal = existing?.sold_qty ?? 0;
       const adjVal = existing?.adjustment_qty ?? 0;
-      const currVal = initVal - soldVal + adjVal;
+      const currVal = initVal + receivedVal - soldVal + adjVal;
 
       if (existing || draftInitial[v.id] !== undefined) {
         configuredSku += 1;
       }
       totalInitial += initVal;
+      totalReceived += receivedVal;
       totalSold += soldVal;
       totalCurrent += currVal;
     });
 
-    return { totalInitial, totalSold, totalCurrent, configuredSku };
+    return { totalInitial, totalReceived, totalSold, totalCurrent, configuredSku };
   }, [variants, stocksMap, draftInitial]);
 
   const hasUnsavedChanges = useMemo(() => {
@@ -519,7 +522,7 @@ export const InitialStockTab: React.FC = () => {
       )}
 
       {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4">
           <span className="text-[11px] text-slate-400 block">SKU Terdaftar</span>
           <span className="text-xl font-bold text-white tabular-nums mt-1 block">
@@ -530,6 +533,12 @@ export const InitialStockTab: React.FC = () => {
           <span className="text-[11px] text-slate-400 block">Total Stok Awal</span>
           <span className="text-xl font-bold text-cyan-400 tabular-nums mt-1 block">
             {kpi.totalInitial.toLocaleString('id-ID')} pcs
+          </span>
+        </div>
+        <div className="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4">
+          <span className="text-[11px] text-sky-400 block">Barang Masuk (DC)</span>
+          <span className="text-xl font-bold text-sky-400 tabular-nums mt-1 block">
+            +{kpi.totalReceived.toLocaleString('id-ID')} pcs
           </span>
         </div>
         <div className="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4">
@@ -565,6 +574,7 @@ export const InitialStockTab: React.FC = () => {
                 <th className="py-3 px-4">SKU & Produk</th>
                 <th className="py-3 px-4 text-right">Harga Satuan</th>
                 <th className="py-3 px-4 text-center w-36">Stok Awal (pcs)</th>
+                <th className="py-3 px-4 text-right">Barang Masuk (DC)</th>
                 <th className="py-3 px-4 text-right">Terjual (Konsolidasi)</th>
                 <th className="py-3 px-4 text-right">Penyesuaian</th>
                 <th className="py-3 px-4 text-right">Stok Sistem</th>
@@ -573,14 +583,14 @@ export const InitialStockTab: React.FC = () => {
             <tbody className="divide-y divide-slate-800/80 text-xs">
               {loadingStocks ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                  <td colSpan={7} className="py-10 text-center text-slate-400">
                     <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-400" />
                     Memuat stok toko...
                   </td>
                 </tr>
               ) : filteredVariants.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400">
+                  <td colSpan={7} className="py-10 text-center text-slate-400">
                     Tidak ada produk yang sesuai dengan pencarian.
                   </td>
                 </tr>
@@ -588,9 +598,10 @@ export const InitialStockTab: React.FC = () => {
                 filteredVariants.map((v) => {
                   const existing = stocksMap[v.id];
                   const initVal = draftInitial[v.id] ?? existing?.initial_stock ?? 0;
+                  const receivedVal = existing?.received_qty ?? 0;
                   const soldVal = existing?.sold_qty ?? 0;
                   const adjVal = existing?.adjustment_qty ?? 0;
-                  const currVal = initVal - soldVal + adjVal;
+                  const currVal = initVal + receivedVal - soldVal + adjVal;
 
                   return (
                     <tr key={v.id} className="hover:bg-slate-800/40 transition-colors">
@@ -616,6 +627,11 @@ export const InitialStockTab: React.FC = () => {
                           }}
                           className="w-24 bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-2.5 py-1.5 text-center text-xs font-semibold text-white tabular-nums focus:outline-none disabled:opacity-60"
                         />
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums">
+                        <span className="text-sky-400 font-medium">
+                          {receivedVal > 0 ? `+${receivedVal}` : '0'}
+                        </span>
                       </td>
                       <td className="py-3 px-4 text-right tabular-nums">
                         <span className="text-amber-400 font-medium">

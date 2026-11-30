@@ -218,6 +218,7 @@ export const OpnameReportTab: React.FC = () => {
       Produk: it.variant?.product?.name || '-',
       Varian: it.variant?.variant_name || '-',
       'Stok Awal': it.initial_stock,
+      'Barang Masuk (DC)': it.received_qty || 0,
       'Terjual (Konsolidasi)': it.sold_qty,
       'Stok Sistem': it.system_stock,
       'Stok Fisik': it.physical_stock,
@@ -625,6 +626,7 @@ export const OpnameReportTab: React.FC = () => {
                       <tr className="bg-slate-950 border-b border-slate-800 text-[11px] uppercase text-slate-400">
                         <th className="py-2.5 px-3">SKU & Produk</th>
                         <th className="py-2.5 px-3 text-right">Stok Awal</th>
+                        <th className="py-2.5 px-3 text-right">Barang Masuk</th>
                         <th className="py-2.5 px-3 text-right">Terjual</th>
                         <th className="py-2.5 px-3 text-right">Stok Sistem</th>
                         <th className="py-2.5 px-3 text-right">Stok Fisik</th>
@@ -646,6 +648,9 @@ export const OpnameReportTab: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-3 text-right text-slate-400 tabular-nums">
                             {it.initial_stock}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-sky-400 font-medium tabular-nums">
+                            {(it.received_qty || 0) > 0 ? `+${it.received_qty}` : '0'}
                           </td>
                           <td className="py-2.5 px-3 text-right text-amber-400 tabular-nums">
                             {it.sold_qty > 0 ? `-${it.sold_qty}` : '0'}

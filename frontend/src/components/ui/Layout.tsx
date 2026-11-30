@@ -242,6 +242,7 @@ export const Layout: React.FC<LayoutProps> = ({
       badge: 'STOK',
       subItems: [
         { id: 'initial', label: 'Stok Awal Toko', rbacMenuId: 'stock_opname_initial' },
+        { id: 'receiving', label: 'Penerimaan Barang', rbacMenuId: 'stock_opname_receiving' },
         { id: 'count', label: 'Input Stock Opname', rbacMenuId: 'stock_opname_count' },
         { id: 'report', label: 'Laporan Stock Opname', rbacMenuId: 'stock_opname_report' },
       ]
