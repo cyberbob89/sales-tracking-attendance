@@ -15,7 +15,6 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Sparkles,
   Copy,
   KeyRound,
   Pencil,
@@ -1457,7 +1456,7 @@ export const UserManagement: React.FC = () => {
                         onClick={handleGenerateRandomPassword}
                         className="text-[11px] text-emerald-400 hover:text-emerald-300 font-medium flex items-center space-x-1 cursor-pointer transition-colors"
                       >
-                        <Sparkles className="w-3 h-3" />
+                        <RefreshCw className="w-3 h-3" />
                         <span>Buat Password Acak</span>
                       </button>
                     </div>

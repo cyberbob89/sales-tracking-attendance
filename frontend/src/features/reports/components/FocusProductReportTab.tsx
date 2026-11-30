@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Sparkles,
+  Target,
   Search,
   Filter,
   Calendar,
@@ -295,7 +295,7 @@ export const FocusProductReportTab: React.FC = () => {
           <div>
             <div className="flex items-center gap-3 mb-2">
               <div className="p-2.5 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30">
-                <Sparkles className="w-6 h-6" />
+                <Target className="w-6 h-6" />
               </div>
               <h2 className="text-xl font-bold text-white tracking-wide">
                 Laporan Penjualan Produk Fokus & Realisasi Insentif
@@ -342,7 +342,7 @@ export const FocusProductReportTab: React.FC = () => {
         <div className="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4 shadow-xl">
           <div className="flex items-center justify-between text-slate-400 mb-2">
             <span className="text-xs font-medium">Program Fokus Aktif</span>
-            <Sparkles className="w-4 h-4 text-amber-400" />
+            <Target className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-2xl font-bold text-white">
             {kpis.totalPrograms} <span className="text-xs font-normal text-slate-400">Campaign</span>
@@ -515,7 +515,7 @@ export const FocusProductReportTab: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="font-medium text-amber-300 flex items-center gap-1.5">
-                        <Sparkles className="w-3 h-3 text-amber-400" />
+                        <Target className="w-3 h-3 text-amber-400" />
                         <span>{item.program_name}</span>
                       </div>
                       <div className="text-[11px] text-slate-300">

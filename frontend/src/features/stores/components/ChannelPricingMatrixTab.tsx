@@ -8,7 +8,6 @@ import {
   AlertCircle, 
   X, 
   Layers, 
-  Sparkles, 
   Tag, 
   RotateCcw,
   Loader2,

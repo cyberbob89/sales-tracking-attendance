@@ -3,7 +3,7 @@ import {
   Settings, 
   ShieldCheck, 
   Users, 
-  Sparkles, 
+  Palette, 
   Sliders, 
   Tag, 
   Gift,
@@ -40,7 +40,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     { id: 'brands' as const, label: 'Pengaturan Brand', icon: Tag, badge: 'Master Data', rbacId: 'settings_brands' },
     { id: 'benefits' as const, label: 'Pengaturan Benefit & Plafon', icon: Gift, badge: 'Plafon & Role', rbacId: 'settings_benefits' },
     { id: 'config' as const, label: 'Master Config & Cut-Off', icon: Sliders, badge: 'FR-17', rbacId: 'settings_config' },
-    { id: 'theme' as const, label: 'Mode & Gaya Tampilan', icon: Sparkles, badge: '35 Tema', rbacId: 'settings_theme' },
+    { id: 'theme' as const, label: 'Mode & Gaya Tampilan', icon: Palette, badge: '35 Tema', rbacId: 'settings_theme' },
   ];
 
   const visibleTabs = useMemo(() => {

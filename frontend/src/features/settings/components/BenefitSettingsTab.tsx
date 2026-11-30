@@ -16,7 +16,7 @@ import {
   Tag,
   ToggleLeft,
   ToggleRight,
-  Sparkles,
+  Award,
   Clock
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
@@ -382,7 +382,7 @@ export const BenefitSettingsTab: React.FC = () => {
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {item.period_type === 'once' || (item.max_claims_per_user && item.max_claims_per_user > 0) ? (
                   <span className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-purple-500/10 border border-purple-500/30 text-purple-300 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-purple-400" />
+                    <Award className="w-3 h-3 text-purple-400" />
                     Kuota: {item.max_claims_per_user || 1}x per Karyawan
                   </span>
                 ) : null}
@@ -550,7 +550,7 @@ export const BenefitSettingsTab: React.FC = () => {
               {/* Pengaturan Kuota & Pengulangan Klaim Karyawan */}
               <div className="bg-slate-850 border border-slate-700/80 rounded-xl p-3.5 space-y-3">
                 <div className="flex items-center space-x-2">
-                  <Sparkles className="w-4 h-4 text-purple-400" />
+                  <Award className="w-4 h-4 text-purple-400" />
                   <span className="text-xs font-bold text-slate-200">
                     Pengaturan Kuota & Pengulangan Klaim Karyawan
                   </span>

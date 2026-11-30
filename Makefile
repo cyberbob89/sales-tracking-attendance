@@ -141,6 +141,16 @@ frontend-build:
 	cd $(FRONTEND_DIR) && npm run build
 	@printf "$(GREEN)✓ Bundle produksi siap di $(FRONTEND_DIR)/dist/$(RESET)\n"
 
+## ai-run: Menjalankan Python AI Intelligence Microservice (port 8000)
+ai-run:
+	@printf "$(CYAN)==> Menjalankan Python FastAPI AI Microservice (Port 8000)...$(RESET)\n"
+	cd ai-service && ./venv/bin/python run.py
+
+## ai-test: Menjalankan benchmark dan pengujian 500 skenario AI
+ai-test:
+	@printf "$(CYAN)==> Menjalankan Pengujian 500 Skenario AI Intelligence...$(RESET)\n"
+	./ai-service/venv/bin/python ai-service/benchmark_500.py
+
 ## android-open: Buka proyek Android di Android Studio
 android-open:
 	@printf "$(CYAN)==> Membuka proyek di Android Studio...$(RESET)\n"

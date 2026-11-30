@@ -3,7 +3,7 @@ import {
   X, 
   Check, 
   RotateCcw, 
-  Sparkles, 
+  Info, 
   MessageSquare, 
   HelpCircle, 
   Eye, 
@@ -177,7 +177,7 @@ export const WhatsAppTemplateModal: React.FC<WhatsAppTemplateModalProps> = ({
 
           {noticeMsg && !readOnly && (
             <div className="p-2.5 bg-blue-500/10 border border-blue-500/20 rounded-xl text-blue-300 flex items-center space-x-2">
-              <Sparkles className="w-4 h-4 text-blue-400 shrink-0" />
+              <Info className="w-4 h-4 text-blue-400 shrink-0" />
               <span>{noticeMsg}</span>
             </div>
           )}

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { 
-  Sparkles, 
   Monitor, 
   Check, 
   X, 
@@ -41,7 +40,7 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({ isOpen, onCl
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-md overflow-y-auto animate-fade-in font-sans">
       <div 
-        className="w-full max-w-5xl rounded-3xl p-6 sm:p-8 shadow-2xl relative my-auto max-h-[92vh] flex flex-col transition-all overflow-hidden border"
+        className="w-full max-w-5xl rounded-xl p-6 sm:p-8 shadow-xl relative my-auto max-h-[92vh] flex flex-col transition-all overflow-hidden border"
         style={{
           backgroundColor: 'var(--theme-surface, #1e293b)',
           borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.1))',
@@ -53,13 +52,13 @@ export const ThemePickerModal: React.FC<ThemePickerModalProps> = ({ isOpen, onCl
           style={{ borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.1))' }}
         >
           <div className="flex items-start space-x-3">
-            <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
+            <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 shadow-md"
               style={{
                 backgroundColor: 'var(--theme-primary, #6366f1)',
                 color: '#ffffff'
               }}
             >
-              <Sparkles className="w-5 h-5" />
+              <Palette className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center space-x-2">

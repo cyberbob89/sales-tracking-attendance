@@ -1506,7 +1506,7 @@ export const StoreAssignment: React.FC = () => {
               </div>
 
               <div className="p-3 bg-slate-900/60 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
-                <p>💡 Target omset toko ini akan ditampilkan pada Dashboard Monitoring dan dibandingkan dengan akumulasi transaksi harian sell-out staf yang bertugas di cabang ini.</p>
+                <p>Target omset toko ini akan ditampilkan pada Dashboard Monitoring dan dibandingkan dengan akumulasi transaksi harian sell-out staf yang bertugas di cabang ini.</p>
               </div>
 
               <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-800">

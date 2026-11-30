@@ -15,7 +15,6 @@ import {
   ShieldCheck, 
   Send,
   Loader2,
-  Sparkles,
   Upload,
   Camera,
   Trash2,

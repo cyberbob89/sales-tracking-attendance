@@ -14,7 +14,8 @@ import {
   X, 
   Clock, 
   MapPin, 
-  Sparkles,
+  Palette,
+  MessageSquare,
   Route,
   CalendarCheck,
   Award,
@@ -388,23 +389,18 @@ export const Layout: React.FC<LayoutProps> = ({
                       onTabChange(item.id);
                     }
                   }}
-                  className={`w-full flex items-center px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150 group cursor-pointer relative select-none ${
+                  className={`w-full flex items-center px-3 py-2.5 rounded-lg text-xs font-medium transition-colors duration-150 group cursor-pointer relative select-none ${
                     isParentActive
-                      ? 'shadow-md text-white keep-white font-semibold'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-800/80 border border-transparent hover:border-slate-700/60 hover:shadow-sm'
+                      ? 'shadow-xs text-white keep-white font-semibold'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/80 border border-transparent'
                   }`}
                   style={{
                     backgroundColor: isParentActive ? 'var(--theme-primary, #10b981)' : undefined,
                   }}
                   title={!sidebarOpen ? item.label : undefined}
                 >
-                  {/* Subtle hover accent pill bar on the left edge */}
-                  {!isParentActive && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-emerald-400 rounded-r opacity-0 group-hover:opacity-100 transition-opacity duration-150 shadow-sm shadow-emerald-400/50" />
-                  )}
-
-                  <Icon className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
-                    isParentActive ? 'text-white keep-white' : 'text-slate-400 group-hover:text-emerald-400 group-hover:scale-110'
+                  <Icon className={`w-4 h-4 shrink-0 transition-colors ${
+                    isParentActive ? 'text-white keep-white' : 'text-slate-400 group-hover:text-emerald-400'
                   }`} />
 
                   {sidebarOpen && (
@@ -444,17 +440,17 @@ export const Layout: React.FC<LayoutProps> = ({
                           key={sub.id}
                           type="button"
                           onClick={() => onTabChange(item.id, sub.id)}
-                          className={`w-full flex items-center px-2.5 py-1.5 rounded-lg text-[11px] transition-all duration-150 group/sub cursor-pointer text-left ${
+                          className={`w-full flex items-center px-2.5 py-1.5 rounded-md text-[11px] transition-colors group/sub cursor-pointer text-left ${
                             isSubActive
-                              ? 'bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/30 shadow-xs'
-                              : 'text-slate-400 hover:text-emerald-300 hover:bg-slate-800/80 hover:translate-x-1 border border-transparent'
+                              ? 'bg-emerald-500/15 text-emerald-300 font-semibold border border-emerald-500/30'
+                              : 'text-slate-400 hover:text-emerald-300 hover:bg-slate-800/80 border border-transparent'
                           }`}
                         >
                           {/* Bullet Dot Indicator */}
-                          <span className={`w-1.5 h-1.5 rounded-full mr-2.5 shrink-0 transition-all duration-150 ${
+                          <span className={`w-1.5 h-1.5 rounded-full mr-2.5 shrink-0 ${
                             isSubActive 
-                              ? 'bg-emerald-400 scale-125 shadow-xs shadow-emerald-400/80' 
-                              : 'bg-slate-600 group-hover/sub:bg-emerald-400 group-hover/sub:scale-125'
+                              ? 'bg-emerald-400' 
+                              : 'bg-slate-600 group-hover/sub:bg-emerald-400'
                           }`} />
                           
                           <span className="truncate flex-1">{sub.label}</span>
@@ -601,7 +597,7 @@ export const Layout: React.FC<LayoutProps> = ({
                   }}
                   className="w-full flex items-center space-x-2.5 px-2.5 py-2 rounded-lg text-slate-200 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer text-left"
                 >
-                  <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
+                  <Palette className="w-4 h-4 text-purple-400 shrink-0" />
                   <div className="truncate flex-1">
                     <p className="text-xs font-medium">Gaya Tampilan Tema</p>
                     <p className="text-[10px] text-slate-400">Pilih palet warna dashboard</p>
@@ -695,40 +691,40 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
 
           <div className="flex items-center space-x-3 sm:space-x-4">
-            {/* Quick Theme Picker Pill Button matching user image */}
+            {/* Quick Theme Picker Pill Button */}
             <button
               onClick={() => setShowThemeModal(true)}
-              className="flex items-center space-x-2 px-3.5 py-1.5 rounded-full border transition-all cursor-pointer shadow-sm hover:scale-105"
+              className="flex items-center space-x-2 px-3 py-1.5 rounded-lg border transition-colors cursor-pointer hover:bg-white/5"
               style={{
-                backgroundColor: 'var(--theme-surface, rgba(255, 255, 255, 0.2))',
-                borderColor: 'var(--theme-border, rgba(0, 0, 0, 0.15))',
+                backgroundColor: 'var(--theme-surface, rgba(255, 255, 255, 0.1))',
+                borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.15))',
                 color: 'var(--theme-text, #f8fafc)',
               }}
               title="Buka Koleksi 35 Pilihan Tema Warna"
             >
-              <Sparkles className="w-3.5 h-3.5 text-pink-400 animate-pulse" />
-              <span className="text-xs font-semibold capitalize">Tema: {currentTheme.name}</span>
+              <Palette className="w-3.5 h-3.5 text-slate-300" />
+              <span className="text-xs font-medium capitalize">Tema: {currentTheme.name}</span>
               <span 
-                className="w-2.5 h-2.5 rounded-full border border-white/30 shadow-sm"
+                className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
                 style={{ backgroundColor: currentTheme.colors.primary }}
               />
             </button>
 
-            <div className="hidden md:flex items-center space-x-2 border px-3 py-1 rounded-full bg-black/10"
+            <div className="hidden md:flex items-center space-x-2 border px-2.5 py-1 rounded-lg bg-black/20"
               style={{ borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.1))' }}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
               <span className="text-[11px] font-mono opacity-80">Supabase Connected</span>
             </div>
 
-            {/* Virtual Assistant Header Launcher */}
+            {/* Assistant Header Launcher */}
             <button
               onClick={() => useAssistantStore.getState().toggleOpen()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-emerald-500/40 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 hover:border-emerald-400 transition-all shadow-sm"
-              title="Tanya Virtual Assistant AI"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-800 hover:text-white hover:border-slate-600 transition-colors cursor-pointer"
+              title="Buka Asisten Data Penjualan"
             >
-              <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-              <span className="hidden sm:inline font-semibold">AI Assistant</span>
+              <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
+              <span className="hidden sm:inline font-medium">Asisten Data</span>
             </button>
 
             {/* In-App Notifications Dropdown */}

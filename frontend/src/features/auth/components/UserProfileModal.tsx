@@ -12,7 +12,6 @@ import {
   Save, 
   Loader2, 
   RefreshCw, 
-  Sparkles,
   Lock,
   CalendarCheck,
   Eye,

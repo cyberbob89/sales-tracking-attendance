@@ -82,3 +82,11 @@ uploads/
 .idea/
 .vscode/
 
+# Python Virtual Environment & Cache
+ai-service/venv/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+

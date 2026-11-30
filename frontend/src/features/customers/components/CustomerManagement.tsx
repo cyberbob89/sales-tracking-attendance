@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   Users, 
   UserCheck, 
-  Sparkles, 
   Plus, 
   Search, 
   Edit3, 
@@ -714,7 +713,7 @@ export const CustomerManagement: React.FC<CustomerManagementProps> = ({
                           className="px-2.5 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 rounded-lg text-[11px] font-semibold flex items-center space-x-1 transition-colors cursor-pointer"
                           title="Catat tindakan X2C untuk customer ini"
                         >
-                          <Sparkles className="w-3 h-3 text-indigo-400" />
+                          <Heart className="w-3 h-3 text-indigo-400" />
                           <span>Catat X2C</span>
                         </button>
                       ) : <span />}
@@ -1095,7 +1094,7 @@ export const CustomerManagement: React.FC<CustomerManagementProps> = ({
           <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-6">
             <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-850">
               <div className="flex items-center space-x-2">
-                <Sparkles className="w-4 h-4 text-teal-400" />
+                <Heart className="w-4 h-4 text-teal-400" />
                 <h4 className="text-sm font-bold text-white">
                   Catat Log X2C (Experience to Customer)
                 </h4>
@@ -1109,8 +1108,8 @@ export const CustomerManagement: React.FC<CustomerManagementProps> = ({
             </div>
 
             <form onSubmit={handleSaveX2C} className="p-5 space-y-3.5 text-xs">
-              <div className="bg-teal-500/10 border border-teal-500/20 p-2.5 rounded-xl text-[11px] text-teal-300">
-                💡 <strong>Catatan Hari Kerja:</strong> Tuliskan tindakan spesifik yang Anda lakukan untuk membuat customer merasa dihargai, nyaman, dan puas terhadap pelayanan toko kita.
+              <div className="bg-slate-800 border border-slate-700 p-2.5 rounded-lg text-[11px] text-slate-300">
+                <strong>Catatan Hari Kerja:</strong> Tuliskan tindakan spesifik yang Anda lakukan untuk membuat customer merasa dihargai, nyaman, dan puas terhadap pelayanan toko kita.
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

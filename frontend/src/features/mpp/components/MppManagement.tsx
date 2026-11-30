@@ -28,7 +28,6 @@ import {
   Store, 
   AlertCircle,
   HelpCircle,
-  Sparkles,
   ArrowRight,
   TrendingUp,
   UserCheck,
@@ -2017,7 +2016,7 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
                             <li>Salin 16 karakter sandi dan perbarui <code>SMTP_PASSWORD</code> di file <code>.env</code></li>
                           </ol>
                           <span className="block mt-2 text-[10.5px] text-slate-400">
-                            💡 <em>Sementara itu, klik tombol <strong>"Kirim via Gmail (Web)"</strong> di bawah untuk langsung membuka Gmail kandidat dengan 1-klik!</em>
+                            <em>Klik tombol <strong>"Kirim via Gmail (Web)"</strong> di bawah untuk langsung membuka Gmail kandidat dengan 1-klik.</em>
                           </span>
                         </>
                       ) : (
@@ -3343,7 +3342,7 @@ export function MppManagement({ activeSubTab = 'jobs', onSubTabChange }: MppMana
               {applicantModalTab === 'documents' && (
                 <div className="space-y-4">
                   <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-purple-300 text-xs">
-                    💡 Anda dapat mengunggah berkas kandidat (JPG, PNG, atau PDF). Berkas ini akan tersimpan rapi dan dapat ditinjau oleh HRD kapan saja.
+                    Anda dapat mengunggah berkas kandidat (JPG, PNG, atau PDF). Berkas ini akan tersimpan rapi dan dapat ditinjau oleh HRD kapan saja.
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

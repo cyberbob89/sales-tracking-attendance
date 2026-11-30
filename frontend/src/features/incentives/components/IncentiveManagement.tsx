@@ -15,7 +15,7 @@ import {
   Search, 
   Filter, 
   Calendar, 
-  Sparkles,
+  Layers,
   ShieldCheck,
   ToggleLeft,
   ToggleRight,
@@ -506,9 +506,9 @@ export const IncentiveManagement: React.FC<IncentiveManagementProps> = ({
           </div>
         </div>
 
-        <div className="glass-panel p-3.5 rounded-2xl border border-slate-800 flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center shrink-0 border border-purple-500/20">
-            <Sparkles className="w-5 h-5" />
+        <div className="glass-panel p-3.5 rounded-xl border border-slate-800 flex items-center space-x-3">
+          <div className="w-10 h-10 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center shrink-0 border border-purple-500/20">
+            <Layers className="w-5 h-5" />
           </div>
           <div>
             <p className="text-[10px] uppercase font-mono tracking-wider text-slate-400">Skema Tier Aktif</p>

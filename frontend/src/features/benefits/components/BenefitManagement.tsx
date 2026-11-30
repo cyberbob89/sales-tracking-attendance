@@ -22,7 +22,7 @@ import {
   ShieldCheck, 
   Info,
   Calendar,
-  Sparkles
+  Award
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { formatNominalInput, parseNominalInput } from '../../../lib/formatters';
@@ -1006,8 +1006,8 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
                   </div>
                 ) : null}
                 {selectedBenefitObj && (selectedBenefitObj.period_type === 'once' || selectedBenefitObj.max_claims_per_user || selectedBenefitObj.is_recurring_tenure || selectedBenefitObj.code === 'UMR-01') ? (
-                  <div className="mt-2 p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-start space-x-2 text-[11px] text-purple-300">
-                    <Sparkles className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+                  <div className="mt-2 p-2.5 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-start space-x-2 text-[11px] text-purple-300">
+                    <Award className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
                     <div>
                       <span className="font-bold block text-purple-200">
                         {selectedBenefitObj.is_recurring_tenure 

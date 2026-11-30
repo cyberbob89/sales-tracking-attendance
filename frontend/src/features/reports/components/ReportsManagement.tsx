@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   FileSpreadsheet,
   TrendingUp,
-  Sparkles,
+  Target,
   Settings,
   Lock
 } from 'lucide-react';
@@ -108,7 +108,7 @@ export const ReportsManagement: React.FC<ReportsManagementProps> = ({
                   : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
               }`}
             >
-              <Sparkles className="w-4 h-4" />
+              <Target className="w-4 h-4" />
               <span>Laporan Produk Fokus</span>
             </button>
           )}

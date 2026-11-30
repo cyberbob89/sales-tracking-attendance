@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Sparkles,
+  Target,
   Plus,
   Edit2,
   Trash2,
@@ -327,7 +327,7 @@ export const FocusProductSettingsTab: React.FC = () => {
           <div>
             <div className="flex items-center gap-3 mb-2">
               <div className="p-2.5 bg-amber-500/20 text-amber-400 rounded-xl border border-amber-500/30">
-                <Sparkles className="w-6 h-6" />
+                <Target className="w-6 h-6" />
               </div>
               <h2 className="text-xl font-bold text-white tracking-wide">
                 Setting Program Produk Fokus Bulanan
@@ -463,7 +463,7 @@ export const FocusProductSettingsTab: React.FC = () => {
                   <tr key={item.id} className="hover:bg-slate-700/30 transition">
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-white flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                        <Target className="w-3.5 h-3.5 text-amber-400" />
                         <span>{item.program_name}</span>
                       </div>
                       {item.description && (
@@ -569,7 +569,7 @@ export const FocusProductSettingsTab: React.FC = () => {
           <div className="bg-slate-800 border border-slate-700 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl">
             <div className="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-850">
               <div className="flex items-center gap-2 text-amber-400 font-bold">
-                <Sparkles className="w-5 h-5" />
+                <Target className="w-5 h-5" />
                 <h3>{editingItem ? 'Edit Program Produk Fokus' : 'Tambah Program Produk Fokus Baru'}</h3>
               </div>
               <button

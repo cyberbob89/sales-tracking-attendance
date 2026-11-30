@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -54,11 +55,16 @@ type assistantService struct {
 }
 
 func NewAssistantService(cfg *config.Config, pool *pgxpool.Pool) AssistantService {
+	tr := &http.Transport{
+		ForceAttemptHTTP2: false,
+		TLSNextProto:      make(map[string]func(string, *tls.Conn) http.RoundTripper),
+	}
 	return &assistantService{
 		cfg:  cfg,
 		pool: pool,
 		httpClient: &http.Client{
-			Timeout: 25 * time.Second,
+			Transport: tr,
+			Timeout:   25 * time.Second,
 		},
 	}
 }
@@ -519,17 +525,17 @@ func (s *assistantService) handleSalesRankingQuery(ctx context.Context) (*Assist
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("🏆 **Leaderboard & Peringkat Omset Sales (Bulan %d/%d)**\n\n", int(now.Month()), now.Year()))
+	sb.WriteString(fmt.Sprintf("**Leaderboard & Peringkat Omset Sales (Bulan %d/%d)**\n\n", int(now.Month()), now.Year()))
 	sb.WriteString("Berikut peringkat pencapaian penjualan seluruh tim sales berdasarkan transaksi riil yang masuk:\n\n")
 
 	for i, r := range list {
 		medal := fmt.Sprintf("%d.", i+1)
 		if i == 0 {
-			medal = "🥇 **1.**"
+			medal = "**1.**"
 		} else if i == 1 {
-			medal = "🥈 **2.**"
+			medal = "**2.**"
 		} else if i == 2 {
-			medal = "🥉 **3.**"
+			medal = "**3.**"
 		}
 
 		sb.WriteString(fmt.Sprintf("%s **%s**\n", medal, r.Name))
@@ -541,7 +547,7 @@ func (s *assistantService) handleSalesRankingQuery(ctx context.Context) (*Assist
 		sb.WriteString("\n")
 	}
 
-	sb.WriteString("💡 *Data leaderboard terhubung langsung dengan tabel daily_transactions aplikasi.*")
+	sb.WriteString("*Data leaderboard terhubung langsung dengan tabel daily_transactions aplikasi.*")
 
 	return &AssistantChatResponse{
 		Reply:  sb.String(),
@@ -677,24 +683,24 @@ func (s *assistantService) handleSalesPersonPerformanceQuery(ctx context.Context
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("💰 **Data Pencapaian Omset Sales: %s**\n\n", fullName))
+	sb.WriteString(fmt.Sprintf("**Data Pencapaian Omset Sales: %s**\n\n", fullName))
 	sb.WriteString(fmt.Sprintf("Berikut adalah rincian data penjualan, transaksi, dan penempatan untuk **%s** (%s):\n\n", fullName, strings.ToUpper(role)))
 	sb.WriteString(fmt.Sprintf("- **Total Omset Bulan Ini (%s %d):** Rp %s\n", now.Month().String(), now.Year(), formatNumber(int64(monthOmset))))
 	sb.WriteString(fmt.Sprintf("- **Total Keseluruhan Omset:** Rp %s\n", formatNumber(int64(lifetimeOmset))))
 	sb.WriteString(fmt.Sprintf("- **Jumlah Hari Transaksi Bulan Ini:** %d transaksi\n\n", monthTxCount))
 
 	if len(recentTx) > 0 {
-		sb.WriteString("📋 **Riwayat Transaksi Penjualan Terakhir:**\n")
+		sb.WriteString("**Riwayat Transaksi Penjualan Terakhir:**\n")
 		for i, tx := range recentTx {
 			sb.WriteString(fmt.Sprintf("%d. **%s** - *%s* (%s): **Rp %s**\n", i+1, tx.DateStr, tx.StoreName, tx.ChannelName, formatNumber(int64(tx.Omset))))
 		}
 		sb.WriteString("\n")
 	} else {
-		sb.WriteString("📋 **Riwayat Transaksi:** Belum ada transaksi penjualan yang diinput oleh sales ini bulan ini.\n\n")
+		sb.WriteString("**Riwayat Transaksi:** Belum ada transaksi penjualan yang diinput oleh sales ini bulan ini.\n\n")
 	}
 
 	if len(assignedStores) > 0 {
-		sb.WriteString("📍 **Penempatan Toko Aktif & Kontribusi Toko:**\n")
+		sb.WriteString("**Penempatan Toko Aktif & Kontribusi Toko:**\n")
 		for i, as := range assignedStores {
 			sb.WriteString(fmt.Sprintf("%d. **%s** (`%s`)\n", i+1, as.StoreName, as.StoreCode))
 			sb.WriteString(fmt.Sprintf("   - **Retail Channel:** %s\n", as.ChannelName))
@@ -712,7 +718,7 @@ func (s *assistantService) handleSalesPersonPerformanceQuery(ctx context.Context
 		}
 	}
 
-	sb.WriteString("💡 *Data ini disajikan secara real-time langsung dari tabel daily_transactions dan user_store_assignments.*")
+	sb.WriteString("*Data ini disajikan secara real-time langsung dari tabel daily_transactions dan user_store_assignments.*")
 
 	return &AssistantChatResponse{
 		Reply:  sb.String(),
@@ -801,7 +807,7 @@ func (s *assistantService) handleStoreOmsetQuery(ctx context.Context, storeKeywo
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("🏢 **Data Omset Toko: %s (Bulan %d/%d)**\n\n", strings.Title(storeKeyword), int(now.Month()), now.Year()))
+	sb.WriteString(fmt.Sprintf("**Data Omset Toko: %s (Bulan %d/%d)**\n\n", strings.Title(storeKeyword), int(now.Month()), now.Year()))
 
 	for i, st := range list {
 		pct := 0.0
@@ -818,7 +824,7 @@ func (s *assistantService) handleStoreOmsetQuery(ctx context.Context, storeKeywo
 		sb.WriteString(fmt.Sprintf("   - **Rincian Kontribusi Transaksi:** %s\n\n", st.Contributors))
 	}
 
-	sb.WriteString("💡 *Data ini disajikan secara real-time langsung dari tabel daily_transactions.*")
+	sb.WriteString("*Data ini disajikan secara real-time langsung dari tabel daily_transactions.*")
 
 	return &AssistantChatResponse{
 		Reply:  sb.String(),
@@ -866,14 +872,14 @@ func (s *assistantService) handlePersonAttendanceQuery(ctx context.Context, pers
 	todayStr := time.Now().Format("02 January 2006")
 	if id == nil || checkInTime == nil {
 		return &AssistantChatResponse{
-			Reply: fmt.Sprintf("🕒 **Status Presensi: %s (%s)**\n\nSaat ini **%s** belum tercatat melakukan check-in absensi untuk hari ini (%s).\n\nSilakan ingatkan sales yang bersangkutan untuk melakukan absensi melalui aplikasi mobile saat sudah tiba di radius toko penempatan.", nameStr, todayStr, nameStr, todayStr),
+			Reply: fmt.Sprintf("**Status Presensi: %s (%s)**\n\nSaat ini **%s** belum tercatat melakukan check-in absensi untuk hari ini (%s).\n\nSilakan ingatkan sales yang bersangkutan untuk melakukan absensi melalui aplikasi mobile saat sudah tiba di radius toko penempatan.", nameStr, todayStr, nameStr, todayStr),
 			Source: "database",
 			Intent: "person_attendance_absent",
 		}, true, nil
 	}
 
 	return &AssistantChatResponse{
-		Reply: fmt.Sprintf("✅ **Status Presensi: %s (%s)**\n\n- **Nama:** %s (%s)\n- **Toko Check-in:** %s\n- **Waktu Masuk:** %s WIB\n- **Status:** %s\n\nPresensi telah tercatat secara valid di sistem.", nameStr, todayStr, nameStr, strings.ToUpper(*role), *storeName, *checkInTime, strings.Title(*status)),
+		Reply: fmt.Sprintf("**Status Presensi: %s (%s)**\n\n- **Nama:** %s (%s)\n- **Toko Check-in:** %s\n- **Waktu Masuk:** %s WIB\n- **Status:** %s\n\nPresensi telah tercatat secara valid di sistem.", nameStr, todayStr, nameStr, strings.ToUpper(*role), *storeName, *checkInTime, strings.Title(*status)),
 		Source: "database",
 		Intent: "person_attendance_present",
 	}, true, nil
@@ -966,16 +972,7 @@ func (s *assistantService) handleStorePlacementQuery(ctx context.Context, lower,
 	}
 
 	if len(stores) == 0 {
-		return &AssistantChatResponse{
-			Reply: fmt.Sprintf("Maaf, tidak ditemukan data penempatan toko untuk kata kunci: **%s**.\n\nCoba sebutkan nama mall, toko, atau cabang penempatan yang terdaftar di sistem seperti *Sahid Sudirman*, *Grand Indonesia*, *Bassura*, *Plaza Senayan*, atau *Cijantung*.", searchTerm),
-			Source: "database",
-			Intent: "store_placement_not_found",
-			SuggestedQns: []string{
-				"Di Sahid Sudirman ada siapa saja penempatannya?",
-				"Siapa yang saat ini ditempatkan di Grand Indonesia?",
-				"Daftar penempatan seluruh toko",
-			},
-		}, true, nil
+		return nil, false, nil
 	}
 
 	var sb strings.Builder
@@ -988,7 +985,7 @@ func (s *assistantService) handleStorePlacementQuery(ctx context.Context, lower,
 			statusText = "Non-Aktif"
 		}
 
-		sb.WriteString(fmt.Sprintf("📍 **Data Penempatan Sales: %s**\n\n", st.StoreName))
+		sb.WriteString(fmt.Sprintf("**Data Penempatan Sales: %s**\n\n", st.StoreName))
 		sb.WriteString(fmt.Sprintf("Berikut informasi personel sales yang bertugas di cabang **%s** (`%s`):\n\n", st.StoreName, st.StoreCode))
 		if st.StaffCount > 0 {
 			sb.WriteString(fmt.Sprintf("- **Personel Sales Bertugas (%d orang):** **%s**\n", st.StaffCount, st.AssignedStaff))
@@ -1004,7 +1001,7 @@ func (s *assistantService) handleStorePlacementQuery(ctx context.Context, lower,
 			sb.WriteString(fmt.Sprintf("- **Alamat:** %s\n", st.Address))
 		}
 		sb.WriteString(fmt.Sprintf("- **Status Toko:** %s\n\n", statusText))
-		sb.WriteString("💡 *Data disajikan secara real-time langsung dari database penempatan toko.*")
+		sb.WriteString("*Data disajikan secara real-time langsung dari database penempatan toko.*")
 
 		return &AssistantChatResponse{
 			Reply:  sb.String(),
@@ -1022,7 +1019,7 @@ func (s *assistantService) handleStorePlacementQuery(ctx context.Context, lower,
 	if titleLabel == "" {
 		titleLabel = "Seluruh Toko"
 	}
-	sb.WriteString(fmt.Sprintf("📍 **Data Penempatan Sales Toko: %s**\n\n", titleLabel))
+	sb.WriteString(fmt.Sprintf("**Data Penempatan Sales Toko: %s**\n\n", titleLabel))
 	if searchTerm != "" {
 		sb.WriteString(fmt.Sprintf("Ditemukan **%d cabang** terkait lokasi **%s**. Berikut rincian Team Leader dan personel sales yang aktif ditempatkan:\n\n", len(stores), searchTerm))
 	} else {
@@ -1050,7 +1047,7 @@ func (s *assistantService) handleStorePlacementQuery(ctx context.Context, lower,
 		sb.WriteString("\n")
 	}
 
-	sb.WriteString("💡 *Data disajikan secara real-time langsung dari database penempatan toko.*")
+	sb.WriteString("*Data disajikan secara real-time langsung dari database penempatan toko.*")
 
 	return &AssistantChatResponse{
 		Reply:  sb.String(),
@@ -1113,7 +1110,7 @@ func (s *assistantService) handleAttendanceQuery(ctx context.Context, lower stri
 
 	var sb strings.Builder
 	todayStr := time.Now().Format("02 January 2006")
-	sb.WriteString(fmt.Sprintf("🕒 **Status Kehadiran & Absensi Hari Ini (%s)**\n\n", todayStr))
+	sb.WriteString(fmt.Sprintf("**Status Kehadiran & Absensi Hari Ini (%s)**\n\n", todayStr))
 
 	if len(records) == 0 {
 		sb.WriteString("Saat ini belum ada data check-in absensi yang tercatat untuk hari ini.\n\n")
@@ -1202,7 +1199,7 @@ func (s *assistantService) handleFocusProductQuery(ctx context.Context) (*Assist
 	}
 
 	var sb strings.Builder
-	sb.WriteString("🎯 **Program Produk Fokus & Ketentuan Insentif**\n\n")
+	sb.WriteString("**Program Produk Fokus & Ketentuan Insentif**\n\n")
 
 	if len(list) == 0 {
 		sb.WriteString("Saat ini belum ada produk fokus yang diatur sebagai aktif untuk periode berjalan.\n\n")
@@ -1230,7 +1227,7 @@ func (s *assistantService) handleFocusProductQuery(ctx context.Context) (*Assist
 			}
 			sb.WriteString("\n")
 		}
-		sb.WriteString("💡 *Aturan Maksimum Insentif:* Misal insentif per unit Rp 10.000 dengan batas maksimal Rp 50.000, jika sales berhasil menjual 6 pcs maka insentif yang diperoleh tetap dikunci pada batas maksimal Rp 50.000 (bukan Rp 60.000).")
+		sb.WriteString("*Aturan Maksimum Insentif:* Misal insentif per unit Rp 10.000 dengan batas maksimal Rp 50.000, jika sales berhasil menjual 6 pcs maka insentif yang diperoleh tetap dikunci pada batas maksimal Rp 50.000 (bukan Rp 60.000).")
 	}
 
 	return &AssistantChatResponse{
@@ -1285,7 +1282,7 @@ func (s *assistantService) handleRetailChannelQuery(ctx context.Context) (*Assis
 	}
 
 	var sb strings.Builder
-	sb.WriteString("🏢 **Daftar Retail Channel & Team Leader Penanggung Jawab**\n\n")
+	sb.WriteString("**Daftar Retail Channel & Team Leader Penanggung Jawab**\n\n")
 
 	for i, item := range list {
 		status := "Aktif"
@@ -1301,7 +1298,7 @@ func (s *assistantService) handleRetailChannelQuery(ctx context.Context) (*Assis
 		sb.WriteString(fmt.Sprintf("   - **Status:** %s\n\n", status))
 	}
 
-	sb.WriteString("💡 *Setiap retail channel memiliki pengaturan harga produk, penempatan sales, dan Team Leader mandiri.*")
+	sb.WriteString("*Setiap retail channel memiliki pengaturan harga produk, penempatan sales, dan Team Leader mandiri.*")
 
 	return &AssistantChatResponse{
 		Reply:  sb.String(),
@@ -1360,7 +1357,7 @@ func (s *assistantService) handleTargetQuery(ctx context.Context, lower string) 
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("📊 **Target & Pencapaian Omset Penjualan (Bulan %d/%d)**\n\n", int(now.Month()), now.Year()))
+	sb.WriteString(fmt.Sprintf("**Target & Pencapaian Omset Penjualan (Bulan %d/%d)**\n\n", int(now.Month()), now.Year()))
 
 	if len(list) == 0 {
 		sb.WriteString("Belum ada target toko yang ditetapkan untuk bulan ini.\n")
@@ -1412,7 +1409,7 @@ func (s *assistantService) handleLeaveQuery(ctx context.Context, userID string) 
 		used = 0
 	}
 
-	reply := fmt.Sprintf("🏖️ **Informasi Saldo Cuti Anda Tahun %d**\n\n- **Sisa Cuti Tersedia:** %d hari\n- **Cuti Terpakai:** %d hari\n\nAnda dapat mengajukan permohonan cuti baru secara praktis melalui menu **Cuti** di aplikasi.", time.Now().Year(), remaining, used)
+	reply := fmt.Sprintf("**Informasi Saldo Cuti Anda Tahun %d**\n\n- **Sisa Cuti Tersedia:** %d hari\n- **Cuti Terpakai:** %d hari\n\nAnda dapat mengajukan permohonan cuti baru secara praktis melalui menu **Cuti** di aplikasi.", time.Now().Year(), remaining, used)
 
 	return &AssistantChatResponse{
 		Reply:  reply,
@@ -1474,12 +1471,14 @@ Tugas Anda:
 		return "", err
 	}
 
-	endpoint := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=%s", apiKey)
+	modelName := "gemini-3.5-flash-lite"
+	endpoint := fmt.Sprintf("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s", modelName, apiKey)
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewBuffer(bodyBytes))
 	if err != nil {
 		return "", err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("X-goog-api-key", apiKey)
 
 	resp, err := s.httpClient.Do(httpReq)
 	if err != nil {
@@ -1516,7 +1515,7 @@ Tugas Anda:
 // Built-in Knowledge Base Fallback for Sales Guidance & FAQs
 func (s *assistantService) generateKnowledgeBaseResponse(lower, orig string) string {
 	if strings.Contains(lower, "tips") || strings.Contains(lower, "closing") || strings.Contains(lower, "jual") || strings.Contains(lower, "tingkatkan penjualan") || strings.Contains(lower, "omset") {
-		return `💡 **Tips Praktis Meningkatkan Penjualan & Closing di Ritel:**
+		return `**Panduan Praktis Meningkatkan Penjualan & Closing di Ritel:**
 
 1. **Sambutan Hangat dalam 5 Detik Pertama (Greeting)**
    - Sambut setiap pengunjung dengan senyuman ramah dan sapaan terbuka: *"Selamat siang, silakan kak, ada yang bisa dibantu atau ingin cari produk perawatan kulit tertentu?"*
@@ -1537,7 +1536,7 @@ Semangat mencapai target penjualan bulan ini!`
 	}
 
 	if strings.Contains(lower, "komplain") || strings.Contains(lower, "customer marah") || strings.Contains(lower, "kecewa") {
-		return `🛡️ **Panduan Menangani Komplain Pelanggan di Toko:**
+		return `**Panduan Penanganan Komplain Pelanggan di Toko:**
 
 1. **Dengarkan dengan Tuntas (Listen Actively)**
    - Jangan menyela atau memotong pembicaraan customer saat mereka menyampaikan keluhan.
@@ -1556,12 +1555,12 @@ Semangat mencapai target penjualan bulan ini!`
 	return fmt.Sprintf(`Halo! Saya Asisten Virtual Sales Tracking & Attendance.
 
 Saya dapat membantu Anda mencari informasi langsung dari sistem database aplikasi:
-- 📍 **Penempatan Toko:** Tanyakan misalnya *"Siapa yang saat ini ditempatkan di Grand Indonesia?"*
-- 🕒 **Absensi Hari Ini:** Tanyakan *"Siapa saja yang sudah absen hari ini?"*
-- 🎯 **Produk Fokus & Insentif:** Tanyakan *"Apa saja produk fokus dan ketentuan insentifnya?"*
-- 🏢 **Retail Channel & Team Leader:** Tanyakan *"Daftar retail channel dan TL penanggung jawab"*
-- 📊 **Target Penjualan:** Tanyakan *"Berapa target omset bulan ini?"*
-- 💼 **Tips Ritel:** Tanyakan tips penjualan, teknik closing, dan pelayanan pelanggan.
+- **Penempatan Toko:** Tanyakan misalnya *"Siapa yang saat ini ditempatkan di Grand Indonesia?"*
+- **Absensi Hari Ini:** Tanyakan *"Siapa saja yang sudah absen hari ini?"*
+- **Produk Fokus & Insentif:** Tanyakan *"Apa saja produk fokus dan ketentuan insentifnya?"*
+- **Retail Channel & Team Leader:** Tanyakan *"Daftar retail channel dan TL penanggung jawab"*
+- **Target Penjualan:** Tanyakan *"Berapa target omset bulan ini?"*
+- **Tips Ritel:** Tanyakan tips penjualan, teknik closing, dan pelayanan pelanggan.
 
 *(Pertanyaan Anda: "%s")*
 

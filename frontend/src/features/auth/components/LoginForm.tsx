@@ -50,16 +50,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister }) => {
 
   return (
     <div className="w-full max-w-md mx-auto">
-      <div className="glass-panel p-8 rounded-3xl border border-slate-800 shadow-2xl relative overflow-hidden">
-        {/* Glow accent */}
-        <div className="absolute -top-12 -left-12 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-        <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-teal-500/10 rounded-full blur-2xl pointer-events-none" />
-
+      <div className="bg-slate-900/95 p-6 sm:p-8 rounded-xl border border-slate-800 shadow-xl relative">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white shadow-lg shadow-emerald-500/25 mb-4">
-            <ShieldCheck className="w-6 h-6" />
+          <div className="inline-flex items-center justify-center w-11 h-11 rounded-lg bg-emerald-950/60 border border-emerald-700/50 text-emerald-400 mb-4">
+            <ShieldCheck className="w-5 h-5" />
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">Selamat Datang</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-100 tracking-tight">Selamat Datang</h1>
           <p className="text-xs text-slate-400 mt-1.5">
             Masuk ke Sistem Monitoring & Tracking Sales Lapangan
           </p>
@@ -128,7 +124,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister }) => {
           <button 
             type="submit"
             disabled={isLoading}
-            className="w-full mt-2 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold rounded-xl text-xs shadow-lg shadow-emerald-600/30 transition-all flex items-center justify-center space-x-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full mt-2 py-2.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-medium rounded-lg text-xs transition-colors flex items-center justify-center space-x-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
             {isLoading ? (
               <>
@@ -145,45 +141,45 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister }) => {
         </form>
 
         {/* Quick Demo Fillers */}
-        <div className="mt-6 pt-5 border-t border-slate-800/80">
+        <div className="mt-6 pt-5 border-t border-slate-800">
           <p className="text-[10px] uppercase font-mono tracking-wider text-slate-400 mb-2.5 text-center">
             Akun Percobaan (Supabase Seed)
           </p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="space-y-1.5 sm:space-y-0 sm:grid sm:grid-cols-3 sm:gap-2">
             <button 
               type="button"
               onClick={() => fillDemoAccount('admin@company.com')}
-              className="px-2.5 py-2 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-left text-[11px] text-slate-300 transition-all cursor-pointer group"
+              className="w-full p-2.5 bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs text-slate-300 transition-colors cursor-pointer group min-h-[44px] flex sm:flex-col justify-between items-center sm:items-start"
             >
-              <div className="font-semibold text-purple-400 group-hover:text-purple-300 flex items-center justify-between">
+              <div className="font-medium text-slate-200 flex items-center gap-1.5">
                 <span>Admin</span>
-                <span className="text-[9px] px-1 bg-purple-950 border border-purple-800 rounded">Root</span>
+                <span className="text-[10px] px-1.5 py-0.2 bg-purple-950/80 text-purple-300 border border-purple-800/60 rounded font-mono">Root</span>
               </div>
-              <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">admin@company.com</div>
+              <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5">admin@company.com</div>
             </button>
 
             <button 
               type="button"
               onClick={() => fillDemoAccount('tl@gmail.com')}
-              className="px-2.5 py-2 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-left text-[11px] text-slate-300 transition-all cursor-pointer group"
+              className="w-full p-2.5 bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs text-slate-300 transition-colors cursor-pointer group min-h-[44px] flex sm:flex-col justify-between items-center sm:items-start"
             >
-              <div className="font-semibold text-blue-400 group-hover:text-blue-300 flex items-center justify-between">
+              <div className="font-medium text-slate-200 flex items-center gap-1.5">
                 <span>Team Leader</span>
-                <span className="text-[9px] px-1 bg-blue-950 border border-blue-800 rounded">TL</span>
+                <span className="text-[10px] px-1.5 py-0.2 bg-blue-950/80 text-blue-300 border border-blue-800/60 rounded font-mono">TL</span>
               </div>
-              <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">tl@gmail.com</div>
+              <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5">tl@gmail.com</div>
             </button>
 
             <button 
               type="button"
               onClick={() => fillDemoAccount('sales1@company.com')}
-              className="px-2.5 py-2 bg-slate-800/70 hover:bg-slate-800 border border-slate-700/60 rounded-xl text-left text-[11px] text-slate-300 transition-all cursor-pointer group"
+              className="w-full p-2.5 bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 rounded-lg text-left text-xs text-slate-300 transition-colors cursor-pointer group min-h-[44px] flex sm:flex-col justify-between items-center sm:items-start"
             >
-              <div className="font-semibold text-emerald-400 group-hover:text-emerald-300 flex items-center justify-between">
+              <div className="font-medium text-slate-200 flex items-center gap-1.5">
                 <span>Staf Sales</span>
-                <span className="text-[9px] px-1 bg-emerald-950 border border-emerald-800 rounded">Sales</span>
+                <span className="text-[10px] px-1.5 py-0.2 bg-emerald-950/80 text-emerald-300 border border-emerald-800/60 rounded font-mono">Sales</span>
               </div>
-              <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">sales1@company.com</div>
+              <div className="text-[11px] text-slate-400 font-mono truncate mt-0.5">sales1@company.com</div>
             </button>
           </div>
         </div>

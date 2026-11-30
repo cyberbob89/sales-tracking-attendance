@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { 
-  Sparkles, 
   Monitor, 
   Check, 
   Sun, 
@@ -35,13 +34,13 @@ export const ThemePickerView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start space-x-3">
           <div 
-            className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-md"
+            className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 shadow-sm"
             style={{
               backgroundColor: 'var(--theme-primary, #6366f1)',
               color: '#ffffff'
             }}
           >
-            <Sparkles className="w-5 h-5" />
+            <Palette className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center space-x-2">

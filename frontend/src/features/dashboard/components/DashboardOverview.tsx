@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Loader2,
   RefreshCw,
-  Sparkles,
   Clock,
   Gift,
   ShieldCheck,
@@ -320,11 +319,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="glass-panel p-6 rounded-2xl relative overflow-hidden border border-emerald-500/20 bg-gradient-to-r from-emerald-950/40 via-slate-900/60 to-slate-900/40">
+      <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/90 relative overflow-hidden">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center space-x-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <span className="px-2.5 py-0.5 rounded text-[11px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
                 Periode Aktif: Oktober 2026
               </span>
               <span className="text-xs text-slate-400">Live Database Metrics</span>
@@ -339,14 +338,14 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           <div className="flex items-center space-x-3 shrink-0">
             <button 
               onClick={() => onNavigate('targets')}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-emerald-600/30 transition-all flex items-center space-x-1.5 cursor-pointer"
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors flex items-center space-x-1.5 cursor-pointer"
             >
               <span>Atur Target</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
             <button 
               onClick={() => onNavigate('reports')}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-medium border border-slate-700 transition-all cursor-pointer"
+              className="px-4 py-2 bg-slate-800 hover:bg-slate-750 text-slate-200 rounded-lg text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
             >
               Laporan Konsolidasi
             </button>
@@ -357,7 +356,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       {/* 4 Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Realized Omset */}
-        <div className="glass-card p-5 rounded-2xl border border-slate-800/80">
+        <div className="glass-card p-5 rounded-xl border border-slate-800">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 font-medium">Akumulasi Omset Riil</span>
             <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
@@ -372,7 +371,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         </div>
 
         {/* Target Nominal */}
-        <div className="glass-card p-5 rounded-2xl border border-slate-800/80">
+        <div className="glass-card p-5 rounded-xl border border-slate-800">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 font-medium">Target Omset Konsolidasi</span>
             <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-400">
@@ -386,7 +385,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         </div>
 
         {/* Active Sales Staff */}
-        <div className="glass-card p-5 rounded-2xl border border-slate-800/80">
+        <div className="glass-card p-5 rounded-xl border border-slate-800">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 font-medium">Kehadiran Sales Hari Ini</span>
             <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-400">
@@ -403,7 +402,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
         </div>
 
         {/* Active Stores */}
-        <div className="glass-card p-5 rounded-2xl border border-slate-800/80">
+        <div className="glass-card p-5 rounded-xl border border-slate-800">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 font-medium">Toko Penempatan Terdaftar</span>
             <div className="w-8 h-8 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-400">
@@ -424,20 +423,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
           </div>
           <span className="text-base font-bold font-mono text-emerald-400">{achievementPct.toFixed(1)}%</span>
         </div>
-        <div className="w-full bg-slate-800 rounded-full h-3.5 overflow-hidden p-0.5 border border-slate-700/50">
+        <div className="w-full bg-slate-800 rounded-full h-3 overflow-hidden p-0.5 border border-slate-700/60">
           <div 
-            className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-1000 shadow-sm shadow-emerald-400/50"
+            className="bg-emerald-500 h-full rounded-full transition-all duration-500"
             style={{ width: `${Math.min(100, achievementPct)}%` }}
           ></div>
         </div>
       </div>
 
       {/* KANDIDAT BENEFIT UMROH 7 TAHUN (KRITERIA: 7 TAHUN KURANG 3 BULAN) */}
-      <div className="glass-panel p-6 rounded-2xl border border-amber-500/20 bg-gradient-to-r from-amber-950/20 via-slate-900/60 to-slate-900/40 space-y-4">
+      <div className="p-6 rounded-xl border border-amber-500/30 bg-slate-900/90 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div className="flex items-start space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
-              <Sparkles className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+              <Award className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center space-x-2">
@@ -565,7 +564,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                     : 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
                 }`}>
                   {c.hasClaimed ? (
-                    <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                    <Award className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   ) : c.isEligible ? (
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                   ) : (
@@ -580,7 +579,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
       </div>
 
       {/* Recent Activity Table Preview */}
-      <div className="glass-panel rounded-2xl border border-slate-800/80 overflow-hidden">
+      <div className="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden">
         <div className="p-5 border-b border-slate-800 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-white">Transaksi Penjualan Terbaru Lapangan</h3>
           <button 
