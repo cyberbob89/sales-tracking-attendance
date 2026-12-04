@@ -9,6 +9,7 @@ export interface UserProfile {
   full_name: string;
   role: UserRole;
   avatar_url?: string;
+  base_face_photo_url?: string;
   is_active?: boolean;
   phone?: string;
   leave_balance?: number;
@@ -114,7 +115,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           email: profile.email,
           full_name: profile.full_name,
           role: profile.role,
-          avatar_url: profile.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.id}`,
+          avatar_url: profile.base_face_photo_url || profile.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.id}`,
+          base_face_photo_url: profile.base_face_photo_url || undefined,
           is_active: profile.is_active,
         },
         token: session.access_token,
@@ -172,7 +174,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         email: data.user.email || email,
         full_name: profile.full_name,
         role: profile.role,
-        avatar_url: profile.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${data.user.id}`,
+        avatar_url: profile.base_face_photo_url || profile.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${data.user.id}`,
+        base_face_photo_url: profile.base_face_photo_url || undefined,
         is_active: profile.is_active,
       };
 

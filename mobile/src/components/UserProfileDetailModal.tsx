@@ -29,6 +29,11 @@ export const UserProfileDetailModal: React.FC<UserProfileDetailModalProps> = ({
   user,
 }) => {
   const [activeTab, setActiveTab] = useState<'profile' | 'password'>('profile');
+  const [showPhotoPreview, setShowPhotoPreview] = useState(false);
+  const resolvedPhotoUri =
+    user.base_face_photo_url ||
+    user.avatar_url ||
+    `https://api.dicebear.com/7.x/avataaars/png?seed=${user.id}`;
 
   // Change Password State
   const [newPassword, setNewPassword] = useState('');
@@ -128,12 +133,12 @@ export const UserProfileDetailModal: React.FC<UserProfileDetailModalProps> = ({
 
           {/* User Card */}
           <View style={styles.userCard}>
-            <Image
-              source={{
-                uri: user.avatar_url || `https://api.dicebear.com/7.x/avataaars/png?seed=${user.id}`,
-              }}
-              style={styles.avatarImg}
-            />
+            <TouchableOpacity onPress={() => setShowPhotoPreview(true)} activeOpacity={0.8}>
+              <Image
+                source={{ uri: resolvedPhotoUri }}
+                style={styles.avatarImg}
+              />
+            </TouchableOpacity>
             <View style={styles.userMeta}>
               <Text style={styles.fullName}>{user.full_name}</Text>
               <Text style={styles.emailText}>{user.email}</Text>
@@ -315,6 +320,34 @@ export const UserProfileDetailModal: React.FC<UserProfileDetailModalProps> = ({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+
+      {/* Full-Screen Photo Preview Modal */}
+      <Modal
+        visible={showPhotoPreview}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPhotoPreview(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(2, 6, 23, 0.94)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <TouchableOpacity
+            onPress={() => setShowPhotoPreview(false)}
+            style={{ position: 'absolute', top: 48, right: 20, padding: 10, backgroundColor: '#1e293b', borderRadius: 20 }}
+          >
+            <Ionicons name="close" size={24} color="#ffffff" />
+          </TouchableOpacity>
+          <Image
+            source={{ uri: resolvedPhotoUri }}
+            style={{ width: '92%', height: '65%', borderRadius: 16 }}
+            resizeMode="contain"
+          />
+          <Text style={{ color: '#e2e8f0', fontSize: 15, fontWeight: '700', marginTop: 16 }}>
+            {user.full_name}
+          </Text>
+          <Text style={{ color: '#10b981', fontSize: 12, marginTop: 4 }}>
+            {user.base_face_photo_url ? 'Foto Wajah Terdaftar (Absensi)' : 'Foto Profil'}
+          </Text>
+        </View>
+      </Modal>
     </Modal>
   );
 };

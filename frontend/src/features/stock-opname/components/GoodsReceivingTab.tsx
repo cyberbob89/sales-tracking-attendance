@@ -14,7 +14,9 @@ import {
   Eye,
   Trash2,
   X,
-  FileText
+  FileText,
+  QrCode,
+  FileDown
 } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { useAuthStore } from '../../auth/store/useAuthStore';
@@ -55,6 +57,12 @@ export const GoodsReceivingTab: React.FC = () => {
   const [receiptNotes, setReceiptNotes] = useState<string>('');
   const [qtyInputs, setQtyInputs] = useState<Record<string, number>>({});
   const [itemNotes, setItemNotes] = useState<Record<string, string>>({});
+
+  // DC Shipment Import / Barcode Scan state
+  const [pendingShipments, setPendingShipments] = useState<any[]>([]);
+  const [scanBarcodeInput, setScanBarcodeInput] = useState<string>('');
+  const [activeDcShipment, setActiveDcShipment] = useState<any | null>(null);
+  const [loadingDcImport, setLoadingDcImport] = useState<boolean>(false);
 
   // History state
   const [receipts, setReceipts] = useState<GoodsReceipt[]>([]);
@@ -107,6 +115,14 @@ export const GoodsReceivingTab: React.FC = () => {
         if (cleanStores.length > 0) {
           setSelectedStoreId(cleanStores[0].id);
         }
+
+        // Load pending DC shipments (in_transit) for quick import
+        const { data: dcRows } = await supabase
+          .from('dc_shipments')
+          .select('id, shipment_number, store_id, shipment_date, total_items, total_qty, source_location, notes, store:stores(store_code, store_name)')
+          .eq('status', 'in_transit')
+          .order('shipment_date', { ascending: false });
+        setPendingShipments(dcRows || []);
       } catch (err: any) {
         setErrorMsg('Gagal memuat master toko dan produk: ' + (err.message || 'Unknown error'));
       } finally {
@@ -236,6 +252,79 @@ export const GoodsReceivingTab: React.FC = () => {
     return { totalSku, totalQty };
   }, [variants, qtyInputs]);
 
+  const handleImportDcShipment = async (shipmentIdOrNumber: string) => {
+    const keyword = shipmentIdOrNumber.trim();
+    if (!keyword) return;
+    setLoadingDcImport(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(keyword);
+      const query = supabase
+        .from('dc_shipments')
+        .select('*, store:stores(id, store_code, store_name)')
+        .limit(1);
+
+      const { data: shipmentData, error: sErr } = isUuid
+        ? await query.eq('id', keyword).maybeSingle()
+        : await query.ilike('shipment_number', keyword).maybeSingle();
+
+      if (sErr) throw sErr;
+      if (!shipmentData) {
+        setErrorMsg(`Faktur / Surat Jalan DC "${keyword}" tidak ditemukan.`);
+        return;
+      }
+      if (shipmentData.status === 'approved') {
+        setErrorMsg(`Surat Jalan ${shipmentData.shipment_number} sudah pernah di-approve oleh cabang pada ${shipmentData.approved_at || '-'}.`);
+        return;
+      }
+
+      const { data: itemsData, error: iErr } = await supabase
+        .from('dc_shipment_items')
+        .select('variant_id, qty_sent, notes')
+        .eq('shipment_id', shipmentData.id);
+      if (iErr) throw iErr;
+
+      // Switch store & reset placement/channel filters so the destination store is active
+      setSelectedPlacement('ALL');
+      setSelectedChannelId('ALL');
+      setSelectedStoreId(shipmentData.store_id);
+      setSourceLocation(shipmentData.source_location || 'DC (Distribution Center)');
+      setDeliveryNoteNumber(shipmentData.shipment_number);
+      setReceiptNotes(shipmentData.notes || `Penerimaan dari Surat Jalan DC ${shipmentData.shipment_number}`);
+
+      const nextQty: Record<string, number> = {};
+      const nextNotes: Record<string, string> = {};
+      (itemsData || []).forEach((it: any) => {
+        nextQty[it.variant_id] = it.qty_sent;
+        if (it.notes) nextNotes[it.variant_id] = it.notes;
+      });
+      setQtyInputs(nextQty);
+      setItemNotes(nextNotes);
+      setActiveDcShipment(shipmentData);
+      setScanBarcodeInput(shipmentData.shipment_number);
+
+      const st = Array.isArray(shipmentData.store) ? shipmentData.store[0] : shipmentData.store;
+      setSuccessMsg(
+        `Faktur DC ${shipmentData.shipment_number} (${st?.store_name || ''}, ${shipmentData.total_qty} pcs) berhasil di-import! Silakan cek fisik quantity lalu klik "Approve & Terima Barang DC".`
+      );
+    } catch (err: any) {
+      setErrorMsg('Gagal memuat faktur DC: ' + (err.message || 'Unknown error'));
+    } finally {
+      setLoadingDcImport(false);
+    }
+  };
+
+  const handleClearDcImport = () => {
+    setActiveDcShipment(null);
+    setScanBarcodeInput('');
+    setQtyInputs({});
+    setItemNotes({});
+    setDeliveryNoteNumber('');
+    setReceiptNotes('');
+  };
+
   const handleSubmitReceipt = async () => {
     if (!selectedStoreId || !canCreate) return;
     if (inputSummary.totalQty <= 0) {
@@ -249,6 +338,37 @@ export const GoodsReceivingTab: React.FC = () => {
 
     try {
       const store = stores.find((s) => s.id === selectedStoreId);
+
+      // If approving an imported DC Shipment, call approve_dc_shipment RPC
+      if (activeDcShipment) {
+        const receivedMap: Record<string, number> = {};
+        variants.forEach((v) => {
+          const q = qtyInputs[v.id];
+          if (q !== undefined && q >= 0) {
+            receivedMap[v.id] = q;
+          }
+        });
+
+        const { error: rpcErr } = await supabase.rpc('approve_dc_shipment', {
+          p_shipment_id: activeDcShipment.id,
+          p_approved_by: user?.id || null,
+          p_approved_by_name: user?.full_name || user?.email || 'Sales Cabang',
+          p_received_items: receivedMap,
+          p_notes: receiptNotes.trim() || null
+        });
+        if (rpcErr) throw rpcErr;
+
+        const approvedNum = activeDcShipment.shipment_number;
+        setPendingShipments((prev) => prev.filter((p) => p.id !== activeDcShipment.id));
+        handleClearDcImport();
+        await fetchStoreStocks(selectedStoreId);
+
+        setSuccessMsg(
+          `Kiriman DC ${approvedNum} (${inputSummary.totalQty} pcs) untuk ${store?.store_name} berhasil di-APPROVE! Stok toko & kolom Barang Masuk di Stock Opname otomatis bertambah.`
+        );
+        return;
+      }
+
       const receiptNumber = `GR-${(store?.store_code || 'STR').replace(/[^A-Z0-9]/gi, '')}-${receiptDate.replace(/-/g, '')}-${Math.floor(100 + Math.random() * 900)}`;
 
       const { data: headerData, error: headerErr } = await supabase
@@ -416,7 +536,13 @@ export const GoodsReceivingTab: React.FC = () => {
                 className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white shadow-md shadow-emerald-600/20 transition"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{submitting ? 'Menyimpan...' : `Simpan Penerimaan (${inputSummary.totalQty} pcs)`}</span>
+                <span>
+                  {submitting
+                    ? 'Memproses...'
+                    : activeDcShipment
+                    ? `Approve & Terima Barang DC (${inputSummary.totalQty} pcs)`
+                    : `Simpan Penerimaan (${inputSummary.totalQty} pcs)`}
+                </span>
               </button>
             )}
           </div>
@@ -508,7 +634,73 @@ export const GoodsReceivingTab: React.FC = () => {
 
         {/* Receipt Metadata (only in input view) */}
         {subView === 'input' && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
+          <>
+            {/* Import Faktur DC / Scan Barcode Surat Jalan */}
+            <div className="bg-slate-950/80 border border-cyan-500/30 rounded-xl p-3.5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-cyan-300">
+                  <QrCode className="w-4 h-4 text-cyan-400" />
+                  <span>Import Faktur / Scan Barcode Surat Jalan DC</span>
+                </div>
+                {activeDcShipment && (
+                  <button
+                    type="button"
+                    onClick={handleClearDcImport}
+                    className="text-[11px] text-rose-400 hover:text-rose-300 font-medium self-start sm:self-auto"
+                  >
+                    Batalkan Import ({activeDcShipment.shipment_number})
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={scanBarcodeInput}
+                    onChange={(e) => setScanBarcodeInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleImportDcShipment(scanBarcodeInput);
+                      }
+                    }}
+                    placeholder="Scan barcode atau ketik No. Surat Jalan (misal: SJ-DC-...)"
+                    className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleImportDcShipment(scanBarcodeInput)}
+                    disabled={loadingDcImport || !scanBarcodeInput.trim()}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-xs font-semibold text-white transition"
+                  >
+                    <FileDown className="w-3.5 h-3.5" />
+                    <span>{loadingDcImport ? 'Memuat...' : 'Import'}</span>
+                  </button>
+                </div>
+
+                <select
+                  value={activeDcShipment?.id || ''}
+                  onChange={(e) => {
+                    if (e.target.value) handleImportDcShipment(e.target.value);
+                  }}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+                >
+                  <option value="">
+                    -- Pilih Kiriman DC Menunggu Penerimaan ({pendingShipments.length}) --
+                  </option>
+                  {pendingShipments.map((sh) => {
+                    const st = Array.isArray(sh.store) ? sh.store[0] : sh.store;
+                    return (
+                      <option key={sh.id} value={sh.id}>
+                        {sh.shipment_number} | {st?.store_name || '-'} ({sh.total_qty} pcs)
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
             <div>
               <label className="block text-[11px] font-medium text-slate-400 mb-1.5">
                 Tanggal Terima
@@ -566,6 +758,7 @@ export const GoodsReceivingTab: React.FC = () => {
               />
             </div>
           </div>
+          </>
         )}
       </div>
 

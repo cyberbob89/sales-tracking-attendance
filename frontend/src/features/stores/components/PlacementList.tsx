@@ -204,23 +204,49 @@ export const PlacementList: React.FC = () => {
 
   // Filtered lists
   const filteredSales = salesList.filter(s => {
-    const term = searchTerm.toLowerCase();
-    const matchesSearch = s.full_name.toLowerCase().includes(term) ||
-                          s.email.toLowerCase().includes(term);
-    const matchesStore = selectedStoreFilter === 'ALL' || s.assignedStores.some(st => st.id === selectedStoreFilter);
-    const matchesChannel = selectedChannelFilter === 'ALL' || s.assignedStores.some(st => st.channel_id === selectedChannelFilter);
-    return matchesSearch && matchesStore && matchesChannel;
+    const term = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !term ||
+      s.full_name.toLowerCase().includes(term) ||
+      s.email.toLowerCase().includes(term) ||
+      s.assignedStores.some(
+        st =>
+          st.store_name.toLowerCase().includes(term) ||
+          st.store_code.toLowerCase().includes(term) ||
+          (st.mall_name && st.mall_name.toLowerCase().includes(term)) ||
+          (st.retail_channels?.channel_name && st.retail_channels.channel_name.toLowerCase().includes(term))
+      );
+
+    const hasStoreOrChannelFilter = selectedStoreFilter !== 'ALL' || selectedChannelFilter !== 'ALL';
+    const matchesStoreAndChannel =
+      !hasStoreOrChannelFilter ||
+      s.assignedStores.some(
+        st =>
+          (selectedStoreFilter === 'ALL' || st.id === selectedStoreFilter) &&
+          (selectedChannelFilter === 'ALL' || st.channel_id === selectedChannelFilter)
+      );
+
+    return matchesSearch && matchesStoreAndChannel;
   });
 
   const filteredStores = stores.filter(st => {
-    const term = searchTerm.toLowerCase();
-    const matchesSearch = st.store_name.toLowerCase().includes(term) ||
-                          st.store_code.toLowerCase().includes(term) ||
-                          (st.mall_name && st.mall_name.toLowerCase().includes(term));
+    const term = searchTerm.trim().toLowerCase();
+    const assignedStaffHere = salesList.filter(s => s.assignedStores.some(as => as.id === st.id));
+    const matchesSearch =
+      !term ||
+      st.store_name.toLowerCase().includes(term) ||
+      st.store_code.toLowerCase().includes(term) ||
+      (st.mall_name && st.mall_name.toLowerCase().includes(term)) ||
+      (st.retail_channels?.channel_name && st.retail_channels.channel_name.toLowerCase().includes(term)) ||
+      assignedStaffHere.some(s => s.full_name.toLowerCase().includes(term));
     const matchesStore = selectedStoreFilter === 'ALL' || st.id === selectedStoreFilter;
     const matchesChannel = selectedChannelFilter === 'ALL' || st.channel_id === selectedChannelFilter;
     return matchesSearch && matchesStore && matchesChannel;
   });
+
+  const dropdownStores = selectedChannelFilter === 'ALL'
+    ? stores
+    : stores.filter(st => st.channel_id === selectedChannelFilter);
 
   // Calculate statistics
   const totalStores = stores.length;
@@ -346,7 +372,7 @@ export const PlacementList: React.FC = () => {
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
             <input 
               type="text" 
-              placeholder="Cari nama atau email sales..."
+              placeholder="Cari nama sales, toko, atau channel..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
@@ -356,7 +382,10 @@ export const PlacementList: React.FC = () => {
           <div className="relative">
             <select
               value={selectedChannelFilter}
-              onChange={(e) => setSelectedChannelFilter(e.target.value)}
+              onChange={(e) => {
+                setSelectedChannelFilter(e.target.value);
+                setSelectedStoreFilter('ALL');
+              }}
               className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="ALL">Semua Channel Retail</option>
@@ -373,7 +402,7 @@ export const PlacementList: React.FC = () => {
               className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="ALL">Semua Toko Cabang</option>
-              {stores.map(st => (
+              {dropdownStores.map(st => (
                 <option key={st.id} value={st.id}>{st.store_code} - {st.store_name}</option>
               ))}
             </select>

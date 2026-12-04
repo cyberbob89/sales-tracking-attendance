@@ -31,7 +31,7 @@ help:
 	@printf "  $(GREEN)make dev$(RESET)              $(MAGENTA)[1]$(RESET) Jalankan Backend Go (8080) & Web Admin React (5173) bersamaan\n"
 	@printf "  $(GREEN)make dev-andro$(RESET)        $(MAGENTA)[2]$(RESET) Jalankan Backend Go + Reverse Port ADB Android (localhost:8080)\n"
 	@printf "  $(GREEN)make dev-ios$(RESET)          $(MAGENTA)[3]$(RESET) Jalankan Backend Go + Buka Proyek iOS di Xcode\n"
-	@printf "  $(GREEN)make dev-all$(RESET)          $(MAGENTA)[4]$(RESET) Jalankan Backend Go, Web Admin, dan Android ADB Bridge\n\n"
+	@printf "  $(GREEN)make dev-all$(RESET)          $(MAGENTA)[4]$(RESET) Jalankan Backend Go, Web Admin, Expo Mobile, dan Android ADB Bridge\n\n"
 	@printf "$(YELLOW)Perintah Setup & Lingkungan:$(RESET)\n"
 	@printf "  $(GREEN)make setup$(RESET)            Inisialisasi file .env dan unduh seluruh dependensi\n"
 	@printf "  $(GREEN)make docker-up$(RESET)        Menjalankan kontainer PostgreSQL & Redis\n"
@@ -94,20 +94,22 @@ dev-ios:
 	@printf "\n$(YELLOW)Menjalankan Backend Go API... Tekan Ctrl+C untuk berhenti.$(RESET)\n\n"
 	cd $(BACKEND_DIR) && go run cmd/api/main.go
 
-## dev-all: Menjalankan Backend Go, Web Admin React, dan ADB Port Forwarding sekaligus
+## dev-all: Menjalankan Backend Go, Web Admin React, Expo Mobile, dan ADB Port Forwarding sekaligus
 all: dev-all
 dev-all:
 	@printf "$(CYAN)================================================================$(RESET)\n"
-	@printf "$(GREEN)  Starting FULL STACK: Backend Go + Web Admin React + Android Bridge$(RESET)\n"
+	@printf "$(GREEN)  Starting FULL STACK: Backend Go + Web Admin React + Expo Mobile$(RESET)\n"
 	@printf "$(CYAN)================================================================$(RESET)\n"
 	@if [ -x "$(ADB)" ]; then \
 		"$(ADB)" reverse tcp:8080 tcp:8080 2>/dev/null && printf "$(GREEN)✓ Android ADB port 8080 reversed$(RESET)\n" || true; \
 	fi
-	@printf "$(YELLOW)Tekan Ctrl+C untuk menghentikan seluruh layanan.$(RESET)\n\n"
-	@trap 'kill 0' INT TERM EXIT; \
+	@LAN_IP=$$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "127.0.0.1"); \
+	printf "$(GREEN)✓ Expo menggunakan LAN IP: $$LAN_IP$(RESET)\n"; \
+	printf "$(YELLOW)Tekan Ctrl+C untuk menghentikan seluruh layanan.$(RESET)\n\n"; \
+	trap 'kill 0' INT TERM EXIT; \
 	(cd $(BACKEND_DIR) && go run cmd/api/main.go) & \
 	(cd $(FRONTEND_DIR) && npm run dev) & \
-	wait
+	(cd mobile && REACT_NATIVE_PACKAGER_HOSTNAME=$$LAN_IP npx expo start --lan -c)
 
 # ==============================================================================
 # INDIVIDUAL SERVICE RUNNERS
@@ -164,7 +166,9 @@ ios-open:
 ## mobile-start: Jalankan Expo development server untuk Android/iOS
 mobile-start:
 	@printf "$(CYAN)==> Menjalankan Expo Go Mobile App dev server (LAN)...$(RESET)\n"
-	cd mobile && REACT_NATIVE_PACKAGER_HOSTNAME=192.168.0.108 npx expo start --lan -c
+	@LAN_IP=$$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "127.0.0.1"); \
+	printf "$(GREEN)✓ Menggunakan LAN IP: $$LAN_IP$(RESET)\n"; \
+	cd mobile && REACT_NATIVE_PACKAGER_HOSTNAME=$$LAN_IP npx expo start --lan -c
 
 ## mobile-tunnel: Jalankan Expo server dengan mode tunnel ngrok (tanpa perlu akun login)
 mobile-tunnel:

@@ -32,6 +32,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url || '');
+  const [baseFacePhotoUrl, setBaseFacePhotoUrl] = useState(user?.base_face_photo_url || '');
+  const [showPhotoPreview, setShowPhotoPreview] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -55,19 +57,26 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
       setFullName(user.full_name || '');
       setPhone(user.phone || '');
       setAvatarUrl(user.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.id}`);
+      setBaseFacePhotoUrl(user.base_face_photo_url || '');
       
       const fetchDetails = async () => {
         try {
           // 1. Fetch full profile row
           const { data: prof } = await supabase
             .from('profiles')
-            .select('leave_balance, joined_at, created_at, phone')
+            .select('leave_balance, joined_at, created_at, phone, base_face_photo_url, avatar_url')
             .eq('id', user.id)
             .single();
 
           if (prof) {
             setLeaveBalance(prof.leave_balance ?? 12);
             if (prof.phone) setPhone(prof.phone);
+            if (prof.base_face_photo_url) {
+              setBaseFacePhotoUrl(prof.base_face_photo_url);
+              setAvatarUrl(prof.base_face_photo_url);
+            } else if (prof.avatar_url) {
+              setAvatarUrl(prof.avatar_url);
+            }
             const dateStr = prof.joined_at || prof.created_at;
             if (dateStr) {
               setJoinedAt(new Date(dateStr).toLocaleDateString('id-ID', {
@@ -234,11 +243,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
 
           <div className="flex items-center space-x-4">
             <div className="relative group">
-              <img
-                src={avatarUrl}
-                alt="Profile Avatar"
-                className="w-16 h-16 rounded-2xl border-2 border-teal-500/40 bg-slate-800 object-cover shadow-lg"
-              />
+              <button
+                type="button"
+                onClick={() => setShowPhotoPreview(true)}
+                className="block rounded-2xl focus:outline-none cursor-pointer"
+                title="Klik untuk memperbesar foto profil"
+              >
+                <img
+                  src={baseFacePhotoUrl || avatarUrl}
+                  alt="Profile Avatar"
+                  className="w-16 h-16 rounded-2xl border-2 border-teal-500/40 bg-slate-800 object-cover shadow-lg group-hover:brightness-110 transition"
+                />
+              </button>
               <button
                 type="button"
                 onClick={handleRandomizeAvatar}
@@ -496,6 +512,36 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({ isOpen, onCl
           </div>
         </form>
       </div>
+
+      {/* Full-Size Photo Preview Modal */}
+      {showPhotoPreview && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+          onClick={() => setShowPhotoPreview(false)}
+        >
+          <div
+            className="relative max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl text-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setShowPhotoPreview(false)}
+              className="absolute top-3 right-3 p-1.5 rounded-full bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <img
+              src={baseFacePhotoUrl || avatarUrl}
+              alt="Foto Profil"
+              className="w-full max-h-[65vh] object-contain rounded-xl bg-slate-950"
+            />
+            <p className="text-sm font-bold text-white mt-3">{user.full_name}</p>
+            <p className="text-xs text-emerald-400 mt-0.5">
+              {baseFacePhotoUrl ? 'Foto Wajah Terdaftar (Absensi)' : 'Foto Profil'}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

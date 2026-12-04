@@ -25,6 +25,7 @@ import {
   CreditCard,
   ClipboardCheck,
   Boxes,
+  Warehouse,
   User,
   ChevronUp,
   ChevronDown,
@@ -214,6 +215,7 @@ export const Layout: React.FC<LayoutProps> = ({
       ]
     },
     { id: 'stores', label: 'Master Toko & Cabang', icon: Store },
+    { id: 'dc', label: 'Distribution Center', icon: Warehouse, badge: 'DC', rbacMenuId: 'dc_management' },
     { id: 'products', label: 'Katalog & Harga Master', icon: Package, badge: 'FR-15' },
     { 
       id: 'targets', 
@@ -492,7 +494,7 @@ export const Layout: React.FC<LayoutProps> = ({
               <div className="flex items-center space-x-3 p-2 bg-slate-800/70 rounded-xl mb-3 border border-slate-700/50">
                 <div className="relative shrink-0">
                   <img 
-                    src={user?.avatar_url || 'https://api.dicebear.com/7.x/bottts/svg?seed=admin'} 
+                    src={user?.base_face_photo_url || user?.avatar_url || 'https://api.dicebear.com/7.x/bottts/svg?seed=admin'} 
                     alt="Avatar" 
                     className="w-10 h-10 rounded-xl border border-slate-700 object-cover" 
                   />
@@ -634,7 +636,7 @@ export const Layout: React.FC<LayoutProps> = ({
             <div className="flex items-center space-x-2.5 overflow-hidden">
               <div className="relative shrink-0">
                 <img 
-                  src={user?.avatar_url || 'https://api.dicebear.com/7.x/bottts/svg?seed=admin'} 
+                  src={user?.base_face_photo_url || user?.avatar_url || 'https://api.dicebear.com/7.x/bottts/svg?seed=admin'} 
                   alt="Avatar" 
                   className="w-8 h-8 rounded-full border shrink-0 object-cover" 
                   style={{ borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.1))' }}

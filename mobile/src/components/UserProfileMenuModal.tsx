@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -61,7 +61,12 @@ export const UserProfileMenuModal: React.FC<UserProfileMenuModalProps> = ({
   onOpenSettings,
   onLogout,
 }) => {
+  const [showPhotoPreview, setShowPhotoPreview] = useState(false);
   const currentStatusInfo = STATUS_CONFIG[availabilityStatus] || STATUS_CONFIG.online;
+  const resolvedPhotoUri =
+    user.base_face_photo_url ||
+    user.avatar_url ||
+    `https://api.dicebear.com/7.x/avataaars/png?seed=${user.id}`;
 
   const roleBadgeStyle = () => {
     switch (user.role) {
@@ -104,13 +109,13 @@ export const UserProfileMenuModal: React.FC<UserProfileMenuModalProps> = ({
             <View style={styles.menuCard}>
               {/* Top User Info Card */}
               <View style={styles.userCard}>
-                <View style={styles.avatarWrapper}>
+                <TouchableOpacity
+                  style={styles.avatarWrapper}
+                  onPress={() => setShowPhotoPreview(true)}
+                  activeOpacity={0.8}
+                >
                   <Image
-                    source={{
-                      uri:
-                        user.avatar_url ||
-                        `https://api.dicebear.com/7.x/avataaars/png?seed=${user.id}`,
-                    }}
+                    source={{ uri: resolvedPhotoUri }}
                     style={styles.avatarImg}
                   />
                   <View
@@ -119,7 +124,7 @@ export const UserProfileMenuModal: React.FC<UserProfileMenuModalProps> = ({
                       { backgroundColor: currentStatusInfo.dotColor },
                     ]}
                   />
-                </View>
+                </TouchableOpacity>
 
                 <View style={styles.userInfo}>
                   <Text style={styles.userName} numberOfLines={1}>
@@ -295,6 +300,34 @@ export const UserProfileMenuModal: React.FC<UserProfileMenuModalProps> = ({
           </TouchableWithoutFeedback>
         </View>
       </TouchableWithoutFeedback>
+
+      {/* Full-Screen Photo Preview Modal */}
+      <Modal
+        visible={showPhotoPreview}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowPhotoPreview(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(2, 6, 23, 0.94)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+          <TouchableOpacity
+            onPress={() => setShowPhotoPreview(false)}
+            style={{ position: 'absolute', top: 48, right: 20, padding: 10, backgroundColor: '#1e293b', borderRadius: 20 }}
+          >
+            <Ionicons name="close" size={24} color="#ffffff" />
+          </TouchableOpacity>
+          <Image
+            source={{ uri: resolvedPhotoUri }}
+            style={{ width: '92%', height: '65%', borderRadius: 16 }}
+            resizeMode="contain"
+          />
+          <Text style={{ color: '#e2e8f0', fontSize: 15, fontWeight: '700', marginTop: 16 }}>
+            {user.full_name}
+          </Text>
+          <Text style={{ color: '#10b981', fontSize: 12, marginTop: 4 }}>
+            {user.base_face_photo_url ? 'Foto Wajah Terdaftar (Absensi)' : 'Foto Profil'}
+          </Text>
+        </View>
+      </Modal>
     </Modal>
   );
 };

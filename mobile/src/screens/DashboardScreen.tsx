@@ -15,6 +15,7 @@ import { UserProfile, StoreItem, MonthlyOmsetHistory, RolePermissionsMap, UmrohC
 import { formatIDR, getMonthName } from '../services/api';
 import { canAccessMenu } from '../services/rbac';
 import { VirtualAssistantModal } from '../components/VirtualAssistantModal';
+import { DcReceivingModal } from '../components/DcReceivingModal';
 
 interface DashboardScreenProps {
   user: UserProfile;
@@ -41,6 +42,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   const [todayAttStatus, setTodayAttStatus] = useState<string | null>(null);
   const [umrohCandidates, setUmrohCandidates] = useState<UmrohCandidate[]>([]);
   const [showLocalAssistant, setShowLocalAssistant] = useState(false);
+  const [showDcReceiving, setShowDcReceiving] = useState(false);
 
   // History State
   const [historyList, setHistoryList] = useState<MonthlyOmsetHistory[]>([]);
@@ -758,6 +760,19 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           </TouchableOpacity>
         )}
 
+        {/* Terima Barang DC (Scan Barcode & Approve) */}
+        {(canAccessMenu(permissions, 'stock_opname_receiving') ||
+          canAccessMenu(permissions, 'stock_opname') ||
+          canAccessMenu(permissions, 'dc_management')) && (
+          <TouchableOpacity style={styles.actionBtn} onPress={() => setShowDcReceiving(true)}>
+            <View style={[styles.actionIcon, { backgroundColor: '#0ea5e9' }]}>
+              <Ionicons name="barcode-outline" size={20} color="#fff" />
+            </View>
+            <Text style={styles.actionBtnTitle}>Terima Barang DC</Text>
+            <Text style={styles.actionBtnDesc}>Scan & Approve</Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity
           style={styles.actionBtn}
           onPress={() => {
@@ -1235,6 +1250,15 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
           visible={showLocalAssistant}
           onClose={() => setShowLocalAssistant(false)}
           user={user}
+        />
+      )}
+
+      {/* DC Receiving & Barcode Scanner Modal */}
+      {showDcReceiving && (
+        <DcReceivingModal
+          visible={showDcReceiving}
+          user={user}
+          onClose={() => setShowDcReceiving(false)}
         />
       )}
     </ScrollView>

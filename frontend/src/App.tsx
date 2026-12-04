@@ -10,6 +10,7 @@ import { TargetManagement } from './features/targets/components/TargetManagement
 import { ConfigManagement } from './features/config/components/ConfigManagement';
 import { ReportsManagement } from './features/reports/components/ReportsManagement';
 import { StockOpnameManagement } from './features/stock-opname/components/StockOpnameManagement';
+import { DcManagement } from './features/dc/components/DcManagement';
 import { ThemePickerView } from './features/theme/components/ThemePickerView';
 import { SettingsView } from './features/settings/components/SettingsView';
 import { IncentiveManagement } from './features/incentives/components/IncentiveManagement';
@@ -112,6 +113,8 @@ export function App() {
         return <PayrollManagement activeSubTab={(currentSubTab || 'calculation') as any} onSubTabChange={setCurrentSubTab as any} />;
       case 'stores':
         return <StoreAssignment />;
+      case 'dc':
+        return <DcManagement />;
       case 'products':
         return <ProductManagement />;
       case 'targets':

@@ -59,6 +59,7 @@ export const SYSTEM_MENUS: MenuItemDef[] = [
 
   // Master Toko & Produk
   { id: 'stores', label: 'Master Toko & Cabang', description: 'Kelola cabang toko dan radius GPS penempatan', category: 'operations' },
+  { id: 'dc_management', label: 'Distribution Center (DC)', description: 'Buat pengiriman barang DC, cetak surat jalan barcode PDF, dan pantau approval cabang', category: 'operations' },
   { id: 'products', label: 'Katalog & Harga Master', description: 'Daftar produk, SKU, varian, dan template upload', category: 'operations' },
 
   // Penetapan Target Omset + Sub-menus
@@ -124,6 +125,7 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     payroll_bpjs: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     payroll_pph21: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     stores: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    dc_management: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     products: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     targets: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     target_sales: { can_view: true, can_create: true, can_edit: true, can_delete: true },
@@ -177,6 +179,7 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     payroll_bpjs: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     payroll_pph21: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     stores: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    dc_management: { can_view: true, can_create: true, can_edit: true, can_delete: false },
     products: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     targets: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     target_sales: { can_view: true, can_create: false, can_edit: false, can_delete: false },
@@ -230,6 +233,7 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     payroll_bpjs: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     payroll_pph21: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     stores: { can_view: false, can_create: false, can_edit: false, can_delete: false },
+    dc_management: { can_view: true, can_create: true, can_edit: true, can_delete: false },
     products: { can_view: true, can_create: false, can_edit: false, can_delete: false },
     targets: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     target_sales: { can_view: false, can_create: false, can_edit: false, can_delete: false },

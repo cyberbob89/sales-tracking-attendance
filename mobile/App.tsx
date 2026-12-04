@@ -142,6 +142,22 @@ function MainApp() {
             }
           }
 
+          // Sync latest profile fields including base_face_photo_url
+          if (parsed.id) {
+            const { data: latestProf } = await supabase
+              .from('profiles')
+              .select('full_name, avatar_url, base_face_photo_url, role')
+              .eq('id', parsed.id)
+              .maybeSingle();
+            if (latestProf) {
+              parsed.full_name = latestProf.full_name || parsed.full_name;
+              parsed.avatar_url = latestProf.avatar_url || parsed.avatar_url;
+              parsed.base_face_photo_url = latestProf.base_face_photo_url || parsed.base_face_photo_url;
+              parsed.role = latestProf.role || parsed.role;
+              await AsyncStorage.setItem('user_session', JSON.stringify(parsed));
+            }
+          }
+
           setUser(parsed);
           if (parsed.role) {
             loadPermissions(parsed.role);
@@ -153,7 +169,7 @@ function MainApp() {
       } catch (err) {
         console.warn('Failed restoring session:', err);
       } finally {
-        setInitializing(false);
+        setTimeout(() => setInitializing(false), 1200);
       }
     };
     restoreSession();
@@ -169,6 +185,32 @@ function MainApp() {
     }
   }, [user?.id, loadNotificationsCount]);
 
+  const refreshUserProfile = useCallback(async (userId: string) => {
+    try {
+      const { data: latestProf } = await supabase
+        .from('profiles')
+        .select('full_name, avatar_url, base_face_photo_url, role')
+        .eq('id', userId)
+        .maybeSingle();
+      if (latestProf) {
+        setUser((prev) => {
+          if (!prev) return prev;
+          const updated: UserProfile = {
+            ...prev,
+            full_name: latestProf.full_name || prev.full_name,
+            avatar_url: latestProf.avatar_url || prev.avatar_url,
+            base_face_photo_url: latestProf.base_face_photo_url || prev.base_face_photo_url,
+            role: latestProf.role || prev.role,
+          };
+          AsyncStorage.setItem('user_session', JSON.stringify(updated)).catch(() => {});
+          return updated;
+        });
+      }
+    } catch (err) {
+      console.warn('Failed refreshing user profile:', err);
+    }
+  }, []);
+
   const handleLoginSuccess = (u: UserProfile) => {
     setUser(u);
     if (u.role) {
@@ -176,6 +218,7 @@ function MainApp() {
     }
     if (u.id) {
       loadNotificationsCount(u.id);
+      refreshUserProfile(u.id);
     }
   };
 
@@ -206,8 +249,13 @@ function MainApp() {
   if (initializing) {
     return (
       <View style={styles.loadingContainer}>
-        <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#10b981" />
+        <StatusBar style="dark" />
+        <Image
+          source={require('./assets/splash-icon.png')}
+          style={styles.splashLogo}
+          resizeMode="contain"
+        />
+        <ActivityIndicator size="small" color="#0284c7" style={{ marginTop: 20 }} />
         <Text style={styles.loadingText}>Memuat Sales Tracking...</Text>
       </View>
     );
@@ -351,13 +399,19 @@ function MainApp() {
           {/* User Profile Avatar / Menu Trigger Button */}
           <TouchableOpacity
             style={styles.profileTriggerBtn}
-            onPress={() => setShowProfileMenuModal(true)}
+            onPress={() => {
+              if (user?.id) refreshUserProfile(user.id);
+              setShowProfileMenuModal(true);
+            }}
             activeOpacity={0.7}
             accessibilityLabel="Menu Profil Pengguna"
           >
             <Image
               source={{
-                uri: user.avatar_url || `https://api.dicebear.com/7.x/avataaars/png?seed=${user.id}`,
+                uri:
+                  user.base_face_photo_url ||
+                  user.avatar_url ||
+                  `https://api.dicebear.com/7.x/avataaars/png?seed=${user.id}`,
               }}
               style={styles.headerAvatar}
             />
@@ -631,11 +685,17 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: '#020617' },
   loadingContainer: {
     flex: 1,
-    backgroundColor: '#020617',
+    backgroundColor: '#f4f5f7',
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 24,
   },
-  loadingText: { color: '#94a3b8', fontSize: 13, marginTop: 12 },
+  splashLogo: {
+    width: '88%',
+    maxWidth: 340,
+    height: 210,
+  },
+  loadingText: { color: '#475569', fontSize: 13, fontWeight: '600', marginTop: 10 },
   topHeader: {
     paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight || 28) + 8 : 10,
     flexDirection: 'row',
