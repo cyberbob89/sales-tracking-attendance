@@ -130,7 +130,7 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
       const initPhysical: Record<string, number> = {};
       (stockRows || []).forEach((r: StoreStockRow) => {
         sMap[r.variant_id] = r;
-        initPhysical[r.variant_id] = r.current_stock;
+        initPhysical[r.variant_id] = Math.max(0, r.current_stock);
       });
       setStocksMap(sMap);
 
@@ -206,7 +206,7 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
       const receivedQty = stock?.received_qty ?? 0;
       const soldQty = stock?.sold_qty ?? 0;
       const systemStock = stock?.current_stock ?? 0;
-      const physicalStock = physicalInputs[v.id] ?? systemStock;
+      const physicalStock = physicalInputs[v.id] ?? Math.max(0, systemStock);
       const varianceQty = physicalStock - systemStock;
       const unitPrice = Number(v.price) || 0;
       const varianceValue = varianceQty * unitPrice;
@@ -275,7 +275,7 @@ export const OpnameCountTab: React.FC<OpnameCountTabProps> = ({ onCompleted }) =
   const handleMatchAllWithSystem = () => {
     const next: Record<string, number> = {};
     variants.forEach((v) => {
-      next[v.id] = stocksMap[v.id]?.current_stock ?? 0;
+      next[v.id] = Math.max(0, stocksMap[v.id]?.current_stock ?? 0);
     });
     setPhysicalInputs(next);
   };
