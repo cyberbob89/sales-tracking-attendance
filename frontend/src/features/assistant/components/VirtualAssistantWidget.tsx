@@ -118,6 +118,112 @@ export const VirtualAssistantWidget: React.FC = () => {
   const [mcpSearchQuery, setMcpSearchQuery] = useState('');
   const [selectedServerFilter, setSelectedServerFilter] = useState('all');
 
+  // Draggable floating button position (persisted in localStorage)
+  const FAB_SIZE = 48;
+  const FAB_MARGIN = 12;
+  const [fabPos, setFabPos] = useState<{ x: number; y: number }>(() => {
+    const fallbackX = typeof window !== 'undefined' ? window.innerWidth - FAB_SIZE - 24 : 24;
+    const fallbackY = typeof window !== 'undefined' ? window.innerHeight - FAB_SIZE - 24 : 24;
+    if (typeof window === 'undefined') return { x: fallbackX, y: fallbackY };
+    try {
+      const saved = localStorage.getItem('sales_assistant_fab_pos');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed?.x === 'number' && typeof parsed?.y === 'number') {
+          return {
+            x: Math.min(Math.max(FAB_MARGIN, parsed.x), window.innerWidth - FAB_SIZE - FAB_MARGIN),
+            y: Math.min(Math.max(FAB_MARGIN, parsed.y), window.innerHeight - FAB_SIZE - FAB_MARGIN),
+          };
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+    return { x: fallbackX, y: fallbackY };
+  });
+  const [isDraggingFab, setIsDraggingFab] = useState(false);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    const clampToViewport = () => {
+      setFabPos((prev) => ({
+        x: Math.min(Math.max(FAB_MARGIN, prev.x), window.innerWidth - FAB_SIZE - FAB_MARGIN),
+        y: Math.min(Math.max(FAB_MARGIN, prev.y), window.innerHeight - FAB_SIZE - FAB_MARGIN),
+      }));
+    };
+    window.addEventListener('resize', clampToViewport);
+    return () => window.removeEventListener('resize', clampToViewport);
+  }, []);
+
+  const handleFabPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: fabPos.x,
+      originY: fabPos.y,
+      moved: false,
+    };
+    setIsDraggingFab(true);
+  };
+
+  const handleFabPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) > 5) {
+      drag.moved = true;
+    }
+    if (drag.moved) {
+      const nextX = Math.min(
+        Math.max(FAB_MARGIN, drag.originX + dx),
+        window.innerWidth - FAB_SIZE - FAB_MARGIN
+      );
+      const nextY = Math.min(
+        Math.max(FAB_MARGIN, drag.originY + dy),
+        window.innerHeight - FAB_SIZE - FAB_MARGIN
+      );
+      setFabPos({ x: nextX, y: nextY });
+    }
+  };
+
+  const handleFabPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    dragStateRef.current = null;
+    setIsDraggingFab(false);
+    if (drag.moved) {
+      try {
+        localStorage.setItem('sales_assistant_fab_pos', JSON.stringify(fabPos));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return;
+    }
+    toggleOpen();
+  };
+
+  const handleFabPointerCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    dragStateRef.current = null;
+    setIsDraggingFab(false);
+  };
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -237,26 +343,34 @@ export const VirtualAssistantWidget: React.FC = () => {
 
   return (
     <>
-      {/* Floating Action Button */}
+      {/* Floating Draggable Circular Action Button */}
       {(!isOpen || isMinimized) && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2">
-          <button
-            onClick={toggleOpen}
-            className="hidden sm:flex items-center gap-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-200 px-3 py-2 rounded-lg text-xs font-medium shadow-md transition-colors cursor-pointer"
-          >
-            <span className="w-2 h-2 rounded-full bg-cyan-400" />
-            <span className="text-slate-200 font-semibold">Sales Assistant</span>
-            <span className="text-slate-500 text-[11px]">| Gemini MCP</span>
-          </button>
-
-          <button
-            onClick={toggleOpen}
-            aria-label="Start Chat dengan Sales Assistant"
-            className="relative flex items-center justify-center w-11 h-11 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-750 text-slate-300 hover:text-white shadow-md transition-colors cursor-pointer"
-          >
-            <MessageSquare className="w-5 h-5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onPointerDown={handleFabPointerDown}
+          onPointerMove={handleFabPointerMove}
+          onPointerUp={handleFabPointerUp}
+          onPointerCancel={handleFabPointerCancel}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleOpen();
+            }
+          }}
+          style={{ left: `${fabPos.x}px`, top: `${fabPos.y}px` }}
+          title="Sales Assistant (klik untuk chat, geser untuk pindah posisi)"
+          aria-label="Buka Sales Assistant"
+          className={`fixed z-50 w-12 h-12 rounded-full bg-slate-900 border-2 border-slate-700 hover:border-cyan-400/70 shadow-lg overflow-hidden flex items-center justify-center touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+            isDraggingFab ? 'cursor-grabbing scale-105 border-cyan-400' : 'cursor-grab transition-colors'
+          }`}
+        >
+          <img
+            src="/favicon.png"
+            alt="Sales Tracking Assistant"
+            draggable={false}
+            className="w-full h-full object-cover pointer-events-none"
+          />
+        </button>
       )}
 
       {/* Main Interactive Chat Window */}
