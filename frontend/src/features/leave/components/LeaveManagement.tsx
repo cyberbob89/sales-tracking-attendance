@@ -379,38 +379,54 @@ export const LeaveManagement: React.FC = () => {
     }
   };
 
-  // Statistics
-  const totalRequests = requests.length;
-  const pendingRequests = requests.filter((r) => r.status === 'pending').length;
-  const approvedRequests = requests.filter((r) => r.status === 'approved').length;
-  const rejectedRequests = requests.filter((r) => r.status === 'rejected').length;
+  // Requests visible in "Semua Permohonan" based on role hierarchy
+  const allScopeRequests = useMemo(() => {
+    if (!user) return [];
+    if (user.role === 'admin') return requests;
+    if (user.role === 'team_leader') {
+      return requests.filter((r) => isItemInApproverScope(r));
+    }
+    return requests.filter((r) => r.user_id === user.id);
+  }, [requests, user, isItemInApproverScope]);
+
+  // Statistics (scoped to user's visible hierarchy)
+  const totalRequests = allScopeRequests.length;
+  const pendingRequests = allScopeRequests.filter((r) => r.status === 'pending').length;
+  const approvedRequests = allScopeRequests.filter((r) => r.status === 'approved').length;
+  const rejectedRequests = allScopeRequests.filter((r) => r.status === 'rejected').length;
 
   const pendingInboxCount = useMemo(() => {
     return requests.filter((r) => canUserApprove(r)).length;
   }, [requests, canUserApprove]);
 
   const filteredRequests = useMemo(() => {
-    return requests.filter((r) => {
-      // 1. Hierarchy View Scope Filtering
-      if (viewScope === 'inbox') {
-        if (!isItemInApproverScope(r)) return false;
-      } else if (viewScope === 'my') {
-        if (r.user_id !== user?.id) return false;
-      } else {
-        // 'all': if user is sales, isolate to own
-        if (user?.role === 'sales' && r.user_id !== user?.id) return false;
-      }
+    return requests
+      .filter((r) => {
+        // 1. Hierarchy View Scope Filtering
+        if (viewScope === 'inbox') {
+          if (!isItemInApproverScope(r)) return false;
+        } else if (viewScope === 'my') {
+          if (r.user_id !== user?.id) return false;
+        } else {
+          // 'all': admin sees all, team_leader sees subordinates only, others see own
+          if (user?.role === 'team_leader') {
+            if (!isItemInApproverScope(r)) return false;
+          } else if (user?.role !== 'admin' && r.user_id !== user?.id) {
+            return false;
+          }
+        }
 
-      // 2. Search Query
-      const matchesSearch =
-        (r.user?.full_name && r.user.full_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (r.reason && r.reason.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        r.leave_type.toLowerCase().includes(searchQuery.toLowerCase());
+        // 2. Search Query
+        const matchesSearch =
+          (r.user?.full_name && r.user.full_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+          (r.reason && r.reason.toLowerCase().includes(searchQuery.toLowerCase())) ||
+          r.leave_type.toLowerCase().includes(searchQuery.toLowerCase());
 
-      // 3. Status Filter
-      const matchesStatus = statusFilter === 'all' || r.status === statusFilter;
-      return matchesSearch && matchesStatus;
-    });
+        // 3. Status Filter
+        const matchesStatus = statusFilter === 'all' || r.status === statusFilter;
+        return matchesSearch && matchesStatus;
+      })
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [requests, searchQuery, statusFilter, viewScope, isItemInApproverScope, user]);
 
   const getLeaveTypeBadge = (type: string) => {
@@ -570,7 +586,7 @@ export const LeaveManagement: React.FC = () => {
                 : 'text-slate-400 hover:text-white hover:bg-slate-800'
             }`}
           >
-            <span>Semua Permohonan ({requests.length})</span>
+            <span>Semua Permohonan ({allScopeRequests.length})</span>
           </button>
 
           <button
