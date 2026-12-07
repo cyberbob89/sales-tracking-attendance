@@ -721,21 +721,27 @@ export const ProductManagement: React.FC = () => {
     }
   };
 
-  // Distinct Brands from Database & Products
+  // Distinct Brands from Database & Products (case-insensitive deduplication)
   const distinctBrands = useMemo(() => {
-    const set = new Set<string>();
+    const map = new Map<string, string>();
     brandsList.filter(b => b.is_active).forEach(b => {
-      if (b.name && b.name.trim()) set.add(b.name.trim());
+      const name = b.name?.trim();
+      if (name && !map.has(name.toLowerCase())) {
+        map.set(name.toLowerCase(), name);
+      }
     });
     products.forEach(p => {
-      if (p.brand && p.brand.trim()) set.add(p.brand.trim());
+      const name = p.brand?.trim();
+      if (name && !map.has(name.toLowerCase())) {
+        map.set(name.toLowerCase(), name);
+      }
     });
-    if (set.size === 0) {
-      set.add('Nexus');
-      set.add('Audio Pro');
-      set.add('PowerTech');
+    if (map.size === 0) {
+      map.set('nexus', 'Nexus');
+      map.set('audio pro', 'Audio Pro');
+      map.set('powertech', 'PowerTech');
     }
-    return Array.from(set).sort();
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'id'));
   }, [brandsList, products]);
 
   // All Categories from Database & Products
@@ -766,12 +772,43 @@ export const ProductManagement: React.FC = () => {
         v.variant_name.toLowerCase().includes(searchTerm.toLowerCase())
       );
 
-    const matchesBrand = selectedBrandFilter === 'ALL' || (p.brand || 'Nexus') === selectedBrandFilter;
+    const brandName = (p.brand || 'Nexus').trim();
+    const matchesBrand =
+      selectedBrandFilter === 'ALL' ||
+      brandName.toLowerCase() === selectedBrandFilter.toLowerCase();
 
     return matchesSearch && matchesBrand;
   });
 
-  const totalVariantsCount = products.reduce((acc, p) => acc + (p.variants?.length || 0), 0);
+  // Group filtered products by Brand (1 Brand card -> multiple Sub-Produk/Klasifikasi)
+  const groupedByBrand = useMemo(() => {
+    const brandDisplayMap = new Map<string, string>();
+    distinctBrands.forEach((b) => brandDisplayMap.set(b.toLowerCase(), b));
+
+    const groups = new Map<string, { brandKey: string; brandName: string; products: ProductItem[]; totalVariants: number }>();
+    filteredProducts.forEach((p) => {
+      const rawBrand = (p.brand || 'Nexus').trim();
+      const key = rawBrand.toLowerCase();
+      const displayName = brandDisplayMap.get(key) || rawBrand;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          brandKey: key,
+          brandName: displayName,
+          products: [],
+          totalVariants: 0,
+        });
+      }
+      const g = groups.get(key)!;
+      g.products.push(p);
+      g.totalVariants += p.variants?.length || 0;
+    });
+
+    return Array.from(groups.values()).sort((a, b) =>
+      a.brandName.localeCompare(b.brandName, 'id')
+    );
+  }, [filteredProducts, distinctBrands]);
+
+  const totalVariantsCount = filteredProducts.reduce((acc, p) => acc + (p.variants?.length || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -938,10 +975,10 @@ export const ProductManagement: React.FC = () => {
               onChange={(e) => setSelectedBrandFilter(e.target.value)}
               className="bg-transparent text-blue-300 font-bold focus:outline-none cursor-pointer text-xs"
             >
-              <option value="ALL" className="bg-slate-900 text-white">-- Semua Brand ({products.length}) --</option>
+              <option value="ALL" className="bg-slate-900 text-white">-- Semua Brand ({distinctBrands.length}) --</option>
               {distinctBrands.map(b => (
                 <option key={b} value={b} className="bg-slate-900 text-white">
-                  Brand: {b} ({products.filter(p => (p.brand || 'Nexus') === b).length})
+                  Brand: {b} ({products.filter(p => (p.brand || 'Nexus').trim().toLowerCase() === b.toLowerCase()).length})
                 </option>
               ))}
             </select>
@@ -949,130 +986,158 @@ export const ProductManagement: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-3 text-xs text-slate-400 font-mono shrink-0">
-          <span>Total: <strong className="text-emerald-400">{filteredProducts.length}</strong> Model ({totalVariantsCount} SKU Varian)</span>
+          <span>
+            Total: <strong className="text-blue-400">{groupedByBrand.length}</strong> Brand •{' '}
+            <strong className="text-emerald-400">{filteredProducts.length}</strong> Sub-Produk ({totalVariantsCount} SKU Varian)
+          </span>
         </div>
       </div>
 
-      {/* Products & Variants Grid */}
+      {/* Products & Variants Grid (Grouped by Brand) */}
       {loading && products.length === 0 ? (
         <div className="glass-panel p-12 rounded-2xl flex flex-col items-center justify-center space-y-3 text-slate-400">
           <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
           <p className="text-xs font-mono">Memuat katalog master harga dari Supabase...</p>
         </div>
-      ) : filteredProducts.length === 0 ? (
+      ) : groupedByBrand.length === 0 ? (
         <div className="glass-panel p-12 text-center text-slate-500 text-xs rounded-2xl">
           Tidak ada produk yang cocok dengan kata kunci pencarian atau filter brand.
         </div>
       ) : (
-        <div className="space-y-4">
-          {filteredProducts.map((product) => (
-            <div key={product.id} className="glass-panel rounded-2xl border border-slate-800/80 overflow-hidden">
-              {/* Product Header Row */}
-              <div className="bg-slate-900/70 p-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-5">
+          {groupedByBrand.map((group) => (
+            <div key={group.brandKey} className="glass-panel rounded-2xl border border-slate-800/80 overflow-hidden">
+              {/* Brand Header Row */}
+              <div className="bg-slate-900/90 px-4 py-3.5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-600/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                    <Package className="w-4 h-4" />
+                  <div className="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
+                    <Tag className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="flex items-center space-x-2">
-                      <h3 className="text-sm font-bold text-white">{product.name}</h3>
-                      <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30 uppercase">
-                        Brand: {product.brand || 'Nexus'}
-                      </span>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">Brand</span>
+                      <h3 className="text-sm font-bold text-white uppercase tracking-wide">{group.brandName}</h3>
                     </div>
-                    <div className="flex items-center space-x-2 mt-0.5">
-                      <span className="text-[10px] px-2 py-0.5 rounded font-mono bg-slate-800 text-slate-400">
-                        {product.category?.category_name || 'Kategori Umum'}
-                      </span>
-                      <span className="text-[10px] text-slate-500 font-mono">
-                        {product.variants?.length || 0} Varian Terdaftar
-                      </span>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono ${
-                        product.is_active 
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                          : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                      }`}>
-                        {product.is_active ? 'Aktif' : 'Non-Aktif'}
-                      </span>
+                    <div className="flex items-center space-x-2 mt-0.5 text-[10px] font-mono text-slate-400">
+                      <span className="text-emerald-400 font-semibold">{group.products.length} Sub-Produk</span>
+                      <span>•</span>
+                      <span>{group.totalVariants} SKU Varian</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-2 shrink-0">
-                  {/* Button Edit Produk */}
-                  <button
-                    onClick={() => handleOpenEditProduct(product)}
-                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer shadow-sm hover:border-slate-600"
-                    title="Edit Informasi Master Produk (Nama, Brand, Kategori, Status)"
-                  >
-                    <Pencil className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Edit Produk</span>
-                  </button>
-
-                  {/* Button Tambah Varian */}
-                  <button
-                    onClick={() => handleOpenAddVariant(product)}
-                    className="px-3 py-1.5 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/80 text-emerald-300 hover:text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer shadow-sm hover:border-emerald-700"
-                    title="Tambah Varian Baru untuk Produk Ini"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>+ Varian</span>
-                  </button>
-
-                  <span className="hidden lg:inline text-[11px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2.5 py-1 rounded-full">
-                    Master Price Protected
-                  </span>
-                </div>
+                <span className="hidden sm:inline text-[11px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2.5 py-1 rounded-full self-start sm:self-center">
+                  Master Price Protected
+                </span>
               </div>
 
-              {/* Variants Table */}
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-950/60 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800/60">
-                  <tr>
-                    <th className="py-2.5 px-5">Kode SKU Master</th>
-                    <th className="py-2.5 px-5">Nama Varian Produk</th>
-                    <th className="py-2.5 px-5 text-right">Harga Acuan Resmi (Single Source)</th>
-                    <th className="py-2.5 px-5 text-center">Status</th>
-                    <th className="py-2.5 px-5 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/40 text-slate-300">
-                  {product.variants?.map((v) => (
-                    <tr key={v.id} className="hover:bg-slate-800/20 transition-colors">
-                      <td className="py-3 px-5 font-mono text-slate-200 font-semibold">{v.sku}</td>
-                      <td className="py-3 px-5 text-white">{v.variant_name}</td>
-                      <td className="py-3 px-5 text-right font-mono font-bold text-emerald-400">
-                        {formatIDR(v.price)}
-                      </td>
-                      <td className="py-3 px-5 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                          v.is_active 
-                            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                            : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                        }`}>
-                          {v.is_active ? 'Aktif' : 'Non-Aktif'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-5 text-right space-x-1.5 whitespace-nowrap">
+              {/* Sub-Produk / Klasifikasi List */}
+              <div className="divide-y divide-slate-800/80">
+                {group.products.map((product) => (
+                  <div key={product.id} className="bg-slate-950/30">
+                    {/* Sub-Product Header */}
+                    <div className="bg-slate-900/40 px-5 py-3 border-b border-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-600/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                          <Package className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <div className="flex items-center space-x-2">
+                            <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                              Sub-Produk
+                            </span>
+                            <h4 className="text-sm font-bold text-white">{product.name}</h4>
+                          </div>
+                          <div className="flex items-center space-x-2 mt-0.5">
+                            <span className="text-[10px] px-2 py-0.5 rounded font-mono bg-slate-800 text-slate-400">
+                              {product.category?.category_name || 'Kategori Umum'}
+                            </span>
+                            <span className="text-[10px] text-slate-500 font-mono">
+                              {product.variants?.length || 0} Varian Terdaftar
+                            </span>
+                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono ${
+                              product.is_active 
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
+                                : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                            }`}>
+                              {product.is_active ? 'Aktif' : 'Non-Aktif'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center space-x-2 shrink-0">
                         <button
-                          onClick={() => handleOpenEditVariant(v)}
-                          className="p-1.5 text-slate-400 hover:text-emerald-400 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer inline-flex items-center"
-                          title="Edit Varian & Harga Acuan"
+                          onClick={() => handleOpenEditProduct(product)}
+                          className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer shadow-sm hover:border-slate-600"
+                          title="Edit Informasi Sub-Produk (Nama, Brand, Kategori, Status)"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>Edit Produk</span>
                         </button>
+
                         <button
-                          onClick={() => handleDeleteVariant(v.id, v.sku)}
-                          className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer inline-flex items-center"
-                          title="Hapus Varian"
+                          onClick={() => handleOpenAddVariant(product)}
+                          className="px-3 py-1.5 bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-800/80 text-emerald-300 hover:text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition-all cursor-pointer shadow-sm hover:border-emerald-700"
+                          title="Tambah Varian Baru untuk Sub-Produk Ini"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Varian</span>
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    </div>
+
+                    {/* Variants Table */}
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-950/60 text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800/60">
+                        <tr>
+                          <th className="py-2.5 px-5">Kode SKU Master</th>
+                          <th className="py-2.5 px-5">Nama Varian Produk</th>
+                          <th className="py-2.5 px-5 text-right">Harga Acuan Resmi (Single Source)</th>
+                          <th className="py-2.5 px-5 text-center">Status</th>
+                          <th className="py-2.5 px-5 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/40 text-slate-300">
+                        {product.variants?.map((v) => (
+                          <tr key={v.id} className="hover:bg-slate-800/20 transition-colors">
+                            <td className="py-3 px-5 font-mono text-slate-200 font-semibold">{v.sku}</td>
+                            <td className="py-3 px-5 text-white">{v.variant_name}</td>
+                            <td className="py-3 px-5 text-right font-mono font-bold text-emerald-400">
+                              {formatIDR(v.price)}
+                            </td>
+                            <td className="py-3 px-5 text-center">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                                v.is_active 
+                                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
+                                  : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                              }`}>
+                                {v.is_active ? 'Aktif' : 'Non-Aktif'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-5 text-right space-x-1.5 whitespace-nowrap">
+                              <button
+                                onClick={() => handleOpenEditVariant(v)}
+                                className="p-1.5 text-slate-400 hover:text-emerald-400 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer inline-flex items-center"
+                                title="Edit Varian & Harga Acuan"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteVariant(v.id, v.sku)}
+                                className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer inline-flex items-center"
+                                title="Hapus Varian"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
         </div>
