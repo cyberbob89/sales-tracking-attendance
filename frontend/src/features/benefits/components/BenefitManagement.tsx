@@ -85,7 +85,7 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
 }) => {
   const { user } = useAuthStore();
   const { hasMenuAccess } = useRbacStore();
-  const isApproverRole = user?.role === 'admin' || user?.role === 'team_leader';
+  const isApproverRole = user?.role === 'super_admin' || user?.role === 'admin' || user?.role === 'team_leader';
 
   const canClaims = hasMenuAccess(user?.role, 'benefit_claims');
   const canInbox = hasMenuAccess(user?.role, 'benefit_inbox') && isApproverRole;
@@ -146,7 +146,7 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
   const isItemInApproverScope = useCallback((item: ReimbursementClaim) => {
     if (!user) return false;
     if (item.user_id === user.id) return false; // Cannot approve own claim
-    if (user.role === 'admin') return true;
+    if (user.role === 'super_admin' || user.role === 'admin') return true;
     if (user.role === 'team_leader') {
       return item.designated_approver_id === user.id || teamMemberIds.includes(item.user_id) || item.approved_by === user.id;
     }
@@ -913,7 +913,7 @@ export const BenefitManagement: React.FC<BenefitManagementProps> = ({
                               </>
                             ) : null}
 
-                            {(user?.role === 'admin' || (item.user_id === user?.id && item.status === 'pending')) && (
+                            {(user?.role === 'super_admin' || user?.role === 'admin' || (item.user_id === user?.id && item.status === 'pending')) && (
                               <button
                                 onClick={() => handleDeleteClaim(item.id)}
                                 className="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg transition-colors cursor-pointer"

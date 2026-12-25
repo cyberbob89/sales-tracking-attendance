@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import JsSIP from 'jssip';
 import { 
   PhoneOff, 
   PhoneCall, 
@@ -12,9 +13,7 @@ import {
   Radio, 
   Pause,
   Play,
-  Cpu,
-  CheckCircle2,
-  AlertCircle
+  Cpu
 } from 'lucide-react';
 
 export interface VoipCallTarget {
@@ -41,19 +40,21 @@ const DTMF_FREQS: Record<string, [number, number]> = {
   '*': [941, 1209], '0': [941, 1336], '#': [941, 1477],
 };
 
-const getVoipBackendUrl = () => {
-  return '/api/v1/voip';
+const normalizeDialNumber = (rawPhone: string): string => {
+  const digits = rawPhone.replace(/\D/g, '');
+  if (digits.startsWith('628')) {
+    return '0' + digits.slice(2);
+  }
+  return digits;
 };
-const BACKEND_BASE_URL = getVoipBackendUrl();
 
 export const VoipCallModal: React.FC<VoipCallModalProps> = ({
   isOpen,
   targetUser,
-  voipServerHost = '147.139.176.214',
+  voipServerHost = 'monicall.tpfx.co.id',
   onClose,
 }) => {
   const [callStatus, setCallStatus] = useState<'initiating' | 'ringing' | 'in_progress' | 'ended'>('initiating');
-  const [callId, setCallId] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeakerOn, setIsSpeakerOn] = useState(true);
@@ -62,15 +63,18 @@ export const VoipCallModal: React.FC<VoipCallModalProps> = ({
   const [dtmfDigits, setDtmfDigits] = useState('');
   const [micActive, setMicActive] = useState(false);
   const [micVolume, setMicVolume] = useState<number[]>([12, 18, 10, 24, 14]);
-  const [backendMessage, setBackendMessage] = useState<string>('Menginisialisasi proses panggilan backend...');
-  const [gatewayEngine, setGatewayEngine] = useState<string>('Asterisk/17.9.3 PBX (Gateway Online)');
+  const [backendMessage, setBackendMessage] = useState<string>('Menghubungkan ke server WebRTC SIP...');
+  const [gatewayEngine, setGatewayEngine] = useState<string>('WebRTC SIP (Ext 2099)');
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const ringOscillatorsRef = useRef<{ osc1: OscillatorNode; osc2: OscillatorNode; gain: GainNode } | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const micAnalyserRef = useRef<AnalyserNode | null>(null);
   const animFrameRef = useRef<number | null>(null);
-  const pollTimerRef = useRef<any>(null);
+  const durationTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const uaRef = useRef<JsSIP.UA | null>(null);
+  const sessionRef = useRef<any>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
 
   // Initialize Web Audio Context
   const getAudioContext = () => {
@@ -160,16 +164,12 @@ export const VoipCallModal: React.FC<VoipCallModalProps> = ({
       }
     }
 
-    // Inform backend of DTMF
-    if (callId) {
+    // Send real DTMF over active WebRTC SIP session
+    if (sessionRef.current) {
       try {
-        await fetch(`${BACKEND_BASE_URL}/dtmf`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ call_id: callId, digit }),
-        });
+        sessionRef.current.sendDTMF(digit);
       } catch (e) {
-        // Best effort
+        console.warn('DTMF send error:', e);
       }
     }
   };
@@ -224,130 +224,235 @@ export const VoipCallModal: React.FC<VoipCallModalProps> = ({
     setMicActive(false);
   };
 
-  // Initiate real backend VoIP process when modal opens
+  // Initiate real WebRTC SIP call via JsSIP when modal opens
   useEffect(() => {
     if (!isOpen || !targetUser) {
       stopRingingTone();
       stopRealMicrophone();
-      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+      if (durationTimerRef.current) clearInterval(durationTimerRef.current);
+      if (sessionRef.current) {
+        try { sessionRef.current.terminate(); } catch { /* ignore */ }
+        sessionRef.current = null;
+      }
+      if (uaRef.current) {
+        try { uaRef.current.stop(); } catch { /* ignore */ }
+        uaRef.current = null;
+      }
       return;
     }
 
     setCallStatus('initiating');
     setDuration(0);
     setIsMuted(false);
+    setIsSpeakerOn(true);
     setIsOnHold(false);
     setShowKeypad(false);
     setDtmfDigits('');
-    setBackendMessage('Mengirim perintah panggilan ke proses backend...');
 
-    let activeCallId: string | null = null;
+    const sipDomain = voipServerHost || 'monicall.tpfx.co.id';
+    const wssUrl = import.meta.env.VITE_VOIP_WSS_URL || `wss://${sipDomain}/ws`;
+    const sipExt = import.meta.env.VITE_VOIP_SIP_EXT || '2099';
+    const sipPassword = import.meta.env.VITE_VOIP_SIP_PASSWORD || '!Tpfx2025';
+    const dialNumber = normalizeDialNumber(targetUser.phone);
 
-    const startBackendCall = async () => {
+    setGatewayEngine(`WebRTC SIP (Ext ${sipExt})`);
+    setBackendMessage(`Menghubungkan Ext ${sipExt} ke ${wssUrl}...`);
+
+    let callStarted = false;
+    let unmounted = false;
+
+    const startWebRtcCall = async () => {
       try {
-        // Start microphone for real audio transmission
         await startRealMicrophone();
+        if (unmounted) return;
 
-        // 1. Dispatch POST /api/v1/voip/call
-        const res = await fetch(`${BACKEND_BASE_URL}/call`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            callee_id: targetUser.id,
-            callee_name: targetUser.fullName,
-            phone: targetUser.phone,
-          }),
+        const socket = new JsSIP.WebSocketInterface(wssUrl);
+        const ua = new JsSIP.UA({
+          sockets: [socket],
+          uri: `sip:${sipExt}@${sipDomain}`,
+          password: sipPassword,
+          register: true,
+          session_timers: false,
+        });
+        uaRef.current = ua;
+
+        ua.on('connected', () => {
+          if (!unmounted) {
+            setBackendMessage(`WebSocket terhubung. Mendaftarkan Ext ${sipExt}...`);
+          }
         });
 
-        const json = await res.json();
-        if (json.status === 'success' && json.data) {
-          activeCallId = json.data.call_id;
-          setCallId(activeCallId);
-          setBackendMessage(json.message || `Panggilan dialihkan ke server ${voipServerHost}`);
-          if (json.data.gateway_info) {
-            setGatewayEngine(json.data.gateway_info);
+        ua.on('disconnected', () => {
+          if (!unmounted && !callStarted) {
+            stopRingingTone();
+            setCallStatus('ended');
+            setBackendMessage(`Gagal terhubung ke ${wssUrl}. Pastikan WSS port 8089 aktif di FreePBX.`);
           }
+        });
 
-          // Start PBX ring tone
-          setCallStatus('ringing');
-          startRingingTone();
+        ua.on('registrationFailed', (e: any) => {
+          if (!unmounted) {
+            stopRingingTone();
+            setCallStatus('ended');
+            setBackendMessage(`Registrasi SIP Ext ${sipExt} ditolak: ${e?.cause || 'Auth Failed'}`);
+          }
+        });
 
-          // 2. Poll live status from backend process
-          pollTimerRef.current = setInterval(async () => {
-            if (!activeCallId) return;
-            try {
-              const statusRes = await fetch(`${BACKEND_BASE_URL}/call/${activeCallId}`);
-              const statusJson = await statusRes.json();
-              if (statusJson.status === 'success' && statusJson.data) {
-                const s = statusJson.data;
-                if (s.status === 'in_progress') {
-                  stopRingingTone();
-                  setCallStatus('in_progress');
-                  setDuration(s.duration_sec || 0);
-                  setBackendMessage(`Tersambung ke ${targetUser.phone} via Server ${s.server_host || voipServerHost}`);
-                } else if (s.status === 'ended') {
-                  stopRingingTone();
-                  stopRealMicrophone();
-                  setCallStatus('ended');
-                  setBackendMessage('Panggilan telah selesai');
-                  if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+        ua.on('registered', () => {
+          if (unmounted || callStarted) return;
+          callStarted = true;
+          setBackendMessage(`Ext ${sipExt} terdaftar. Memanggil ${dialNumber}...`);
+
+          const eventHandlers = {
+            progress: () => {
+              if (unmounted) return;
+              setCallStatus('ringing');
+              setBackendMessage(`Memanggil ${dialNumber} via ${sipDomain}...`);
+              startRingingTone();
+            },
+            accepted: () => {
+              if (unmounted) return;
+              stopRingingTone();
+              setCallStatus('in_progress');
+              setBackendMessage(`Tersambung ke ${dialNumber} (${sipDomain})`);
+              if (durationTimerRef.current) clearInterval(durationTimerRef.current);
+              durationTimerRef.current = setInterval(() => {
+                setDuration((prev) => prev + 1);
+              }, 1000);
+            },
+            confirmed: () => {
+              if (unmounted) return;
+              stopRingingTone();
+              setCallStatus('in_progress');
+            },
+            ended: (e: any) => {
+              if (unmounted) return;
+              stopRingingTone();
+              stopRealMicrophone();
+              if (durationTimerRef.current) clearInterval(durationTimerRef.current);
+              setCallStatus('ended');
+              setBackendMessage(`Panggilan selesai (${e?.cause || 'Normal'})`);
+              sessionRef.current = null;
+            },
+            failed: (e: any) => {
+              if (unmounted) return;
+              stopRingingTone();
+              stopRealMicrophone();
+              if (durationTimerRef.current) clearInterval(durationTimerRef.current);
+              setCallStatus('ended');
+              setBackendMessage(`Panggilan gagal: ${e?.cause || 'Tidak dapat tersambung'}`);
+              sessionRef.current = null;
+            },
+            peerconnection: (e: any) => {
+              const pc: RTCPeerConnection = e.peerconnection;
+              pc.ontrack = (trackEvent: RTCTrackEvent) => {
+                if (remoteAudioRef.current) {
+                  const stream =
+                    trackEvent.streams && trackEvent.streams[0]
+                      ? trackEvent.streams[0]
+                      : new MediaStream([trackEvent.track]);
+                  remoteAudioRef.current.srcObject = stream;
+                  remoteAudioRef.current.play().catch(() => {});
                 }
-              }
-            } catch (pollErr) {
-              // Silently ignore network hiccup during active poll
-            }
-          }, 1000);
-        } else {
-          setBackendMessage('Gagal menginisiasi panggilan via backend');
-        }
+              };
+            },
+          };
+
+          const session = ua.call(`sip:${dialNumber}@${sipDomain}`, {
+            eventHandlers,
+            mediaConstraints: { audio: true, video: false },
+            pcConfig: {
+              iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
+            },
+          });
+          sessionRef.current = session;
+        });
+
+        ua.start();
       } catch (err: any) {
-        console.error('VoIP backend error:', err);
-        setBackendMessage('Gagal menghubungi backend API: ' + (err.message || 'Koneksi error'));
+        if (!unmounted) {
+          console.error('WebRTC SIP error:', err);
+          setCallStatus('ended');
+          setBackendMessage('Error WebRTC: ' + (err?.message || 'Gagal memulai panggilan'));
+        }
       }
     };
 
-    startBackendCall();
+    startWebRtcCall();
 
     return () => {
+      unmounted = true;
       stopRingingTone();
       stopRealMicrophone();
-      if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+      if (durationTimerRef.current) clearInterval(durationTimerRef.current);
+      if (sessionRef.current) {
+        try { sessionRef.current.terminate(); } catch { /* ignore */ }
+        sessionRef.current = null;
+      }
+      if (uaRef.current) {
+        try { uaRef.current.stop(); } catch { /* ignore */ }
+        uaRef.current = null;
+      }
     };
-  }, [isOpen, targetUser]);
+  }, [isOpen, targetUser, voipServerHost]);
 
-  // Handle End Call via Backend Process
-  const handleEndCall = async () => {
+  // Handle End Call via WebRTC SIP
+  const handleEndCall = () => {
     stopRingingTone();
     stopRealMicrophone();
-    if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+    if (durationTimerRef.current) clearInterval(durationTimerRef.current);
 
-    if (callId) {
-      try {
-        await fetch(`${BACKEND_BASE_URL}/hangup`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ call_id: callId }),
-        });
-      } catch (e) {
-        // Best effort
-      }
+    if (sessionRef.current) {
+      try { sessionRef.current.terminate(); } catch { /* ignore */ }
+      sessionRef.current = null;
+    }
+    if (uaRef.current) {
+      try { uaRef.current.stop(); } catch { /* ignore */ }
+      uaRef.current = null;
     }
 
     setCallStatus('ended');
     setBackendMessage('Panggilan diputus oleh pengguna');
     setTimeout(() => {
       onClose();
-    }, 700);
+    }, 500);
   };
 
   // Toggle Physical Microphone Mute
   const toggleMute = () => {
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
+    if (sessionRef.current) {
+      try {
+        if (nextMuted) sessionRef.current.mute({ audio: true });
+        else sessionRef.current.unmute({ audio: true });
+      } catch { /* ignore */ }
+    }
     if (micStreamRef.current) {
       micStreamRef.current.getAudioTracks().forEach(track => {
         track.enabled = !nextMuted;
       });
+    }
+  };
+
+  // Toggle Hold
+  const toggleHold = () => {
+    const nextHold = !isOnHold;
+    setIsOnHold(nextHold);
+    if (sessionRef.current) {
+      try {
+        if (nextHold) sessionRef.current.hold();
+        else sessionRef.current.unhold();
+      } catch { /* ignore */ }
+    }
+  };
+
+  // Toggle Speaker
+  const toggleSpeaker = () => {
+    const nextSpeaker = !isSpeakerOn;
+    setIsSpeakerOn(nextSpeaker);
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.muted = !nextSpeaker;
     }
   };
 
@@ -361,6 +466,7 @@ export const VoipCallModal: React.FC<VoipCallModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in font-sans">
+      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       <div className="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden flex flex-col relative">
         {/* Top Bar: Live Backend Process & Server Indicator */}
         <div className="px-4 py-3 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between">
@@ -375,7 +481,7 @@ export const VoipCallModal: React.FC<VoipCallModalProps> = ({
           <div className="flex items-center space-x-2">
             <span className="text-[10px] text-emerald-400 font-mono bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md flex items-center space-x-1">
               <Cpu className="w-3 h-3" />
-              <span>Backend Process</span>
+              <span>WebRTC SIP</span>
             </span>
             <button
               type="button"
@@ -413,7 +519,7 @@ export const VoipCallModal: React.FC<VoipCallModalProps> = ({
             {callStatus === 'initiating' && (
               <div className="flex items-center space-x-2 text-xs text-amber-400 bg-amber-500/10 px-3.5 py-1.5 rounded-full border border-amber-500/20">
                 <Radio className="w-3.5 h-3.5 animate-spin" />
-                <span>Memproses panggilan via backend...</span>
+                <span>Menghubungkan ke server SIP...</span>
               </div>
             )}
             {callStatus === 'ringing' && (
@@ -516,7 +622,7 @@ export const VoipCallModal: React.FC<VoipCallModalProps> = ({
             <button
               type="button"
               disabled={callStatus !== 'in_progress'}
-              onClick={() => setIsOnHold(!isOnHold)}
+              onClick={toggleHold}
               className={`p-3 rounded-2xl border transition-all cursor-pointer ${
                 isOnHold 
                   ? 'bg-amber-500/20 border-amber-500/40 text-amber-300' 
@@ -531,7 +637,7 @@ export const VoipCallModal: React.FC<VoipCallModalProps> = ({
             <button
               type="button"
               disabled={callStatus !== 'in_progress'}
-              onClick={() => setIsSpeakerOn(!isSpeakerOn)}
+              onClick={toggleSpeaker}
               className={`p-3 rounded-2xl border transition-all cursor-pointer ${
                 isSpeakerOn 
                   ? 'bg-sky-500/20 border-sky-500/40 text-sky-300' 

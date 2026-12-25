@@ -347,7 +347,7 @@ export const TargetManagement: React.FC<TargetManagementProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-bold text-white">Penetapan Target Penjualan Bulanan (FR-16)</h2>
+            <h2 className="text-xl font-bold text-white">Penetapan Target Penjualan Bulanan</h2>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
               Target Synced (Master Toko)
             </span>

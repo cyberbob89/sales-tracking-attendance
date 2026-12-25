@@ -53,9 +53,12 @@ export const RbacSettingsTab: React.FC = () => {
   };
 
   const roles: { id: UserRole; label: string; badge: string; color: string }[] = [
-    { id: 'admin', label: 'Administrator', badge: 'Super Admin', color: 'text-purple-400 bg-purple-500/10 border-purple-500/30' },
+    { id: 'super_admin', label: 'Super Admin', badge: 'Master Core', color: 'text-rose-400 bg-rose-500/10 border-rose-500/30' },
+    { id: 'admin', label: 'Administrator', badge: 'Admin Operasional', color: 'text-purple-400 bg-purple-500/10 border-purple-500/30' },
     { id: 'team_leader', label: 'Team Leader', badge: 'Pimpinan Tim', color: 'text-blue-400 bg-blue-500/10 border-blue-500/30' },
     { id: 'sales', label: 'Sales Staf', badge: 'Staf Lapangan', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' },
+    { id: 'dc', label: 'DC (Gudang)', badge: 'Distribution Center', color: 'text-amber-400 bg-amber-500/10 border-amber-500/30' },
+    { id: 'driver', label: 'Driver', badge: 'Pengiriman Barang', color: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30' },
   ];
 
   const categories = [
@@ -130,18 +133,30 @@ export const RbacSettingsTab: React.FC = () => {
           <Info className="w-4 h-4" />
           <span>Aturan Isolasi Data & Hak Operasi:</span>
         </div>
-        <ul className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] text-slate-400 pt-1 font-sans">
+        <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-[11px] text-slate-400 pt-1 font-sans">
           <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-            <span className="text-purple-300 font-bold block mb-1">👑 Administrator</span>
-            Akses tak terbatas (Full Unrestricted) ke seluruh menu induk, semua sub-menu, toko, dan data profil.
+            <span className="text-rose-300 font-bold block mb-1">Super Admin (Master Core)</span>
+            Akses penuh tak terbatas (Full Unrestricted) ke seluruh sistem dan mengontrol hak akses role di bawahnya termasuk Administrator.
           </li>
           <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-            <span className="text-blue-300 font-bold block mb-1">👥 Team Leader</span>
+            <span className="text-purple-300 font-bold block mb-1">Administrator</span>
+            Berada di bawah Super Admin; hak akses menu dan sub-menunya dapat diaktifkan/nonaktifkan oleh Super Admin lewat RBAC.
+          </li>
+          <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+            <span className="text-blue-300 font-bold block mb-1">Team Leader</span>
             Dapat diatur secara dinamis per sub-menu (misal: verifikasi klaim benefit, follow-up customer, dan screening pelamar).
           </li>
           <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
-            <span className="text-emerald-300 font-bold block mb-1">💼 Sales Lapangan</span>
+            <span className="text-emerald-300 font-bold block mb-1">Sales Lapangan</span>
             Hanya diberikan akses pada modul operasional mandiri (klaim reimbursement pribadi, absensi, X2C, dan rekap komisi).
+          </li>
+          <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+            <span className="text-amber-300 font-bold block mb-1">DC (Gudang)</span>
+            Fokus pada modul Absensi, Distribution Center (surat jalan & pengiriman), serta menu pendukung seperti cuti/izin dan klaim pribadi.
+          </li>
+          <li className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+            <span className="text-cyan-300 font-bold block mb-1">Driver</span>
+            Fokus pada pengiriman barang DC, absensi, rute tujuan toko, serta menu umum pendukung.
           </li>
         </ul>
       </div>
@@ -171,7 +186,7 @@ export const RbacSettingsTab: React.FC = () => {
           {roles.map((r) => {
             const isWebAllowed = permissions[r.id]?.['login_web']?.can_view ?? true;
             const isMobileAllowed = permissions[r.id]?.['login_mobile']?.can_view ?? true;
-            const isAdmin = r.id === 'admin';
+            const isSuperAdmin = r.id === 'super_admin';
 
             return (
               <div 
@@ -195,7 +210,7 @@ export const RbacSettingsTab: React.FC = () => {
                         <span className="text-[10px] text-slate-400 font-mono">Browser Portal</span>
                       </div>
                     </div>
-                    {isAdmin ? (
+                    {isSuperAdmin ? (
                       <span className="text-[10px] font-mono font-semibold text-purple-300 bg-purple-500/10 px-2 py-1 rounded-lg border border-purple-500/20 flex items-center space-x-1">
                         <Lock className="w-3 h-3 text-purple-400" />
                         <span>Wajib Aktif</span>
@@ -343,7 +358,7 @@ export const RbacSettingsTab: React.FC = () => {
 
                       {/* Role Columns */}
                       {roles.map((role) => {
-                        const isSuperAdmin = role.id === 'admin';
+                        const isSuperAdmin = role.id === 'super_admin';
                         const isPlatform = menu.category === 'platform';
                         const isAdminWeb = isSuperAdmin && menu.id === 'login_web';
                         const perm: MenuPermission = permissions[role.id]?.[menu.id] || {

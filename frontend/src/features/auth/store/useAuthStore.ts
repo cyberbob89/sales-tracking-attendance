@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { supabase } from '../../../lib/supabase';
 
-export type UserRole = 'admin' | 'team_leader' | 'sales';
+export type UserRole = 'super_admin' | 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver';
 
 export interface UserProfile {
   id: string;

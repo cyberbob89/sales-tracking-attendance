@@ -74,7 +74,7 @@ func (h *VoipHandler) InitiateCall(c *gin.Context) {
 	callID := fmt.Sprintf("call-%s", uuid.New().String()[:8])
 	targetHost := h.cfg.VoipServerHost
 	if targetHost == "" {
-		targetHost = "147.139.176.214"
+		targetHost = "monicall.tpfx.co.id"
 	}
 	sipPort := h.cfg.VoipServerSipPort
 	if sipPort == "" {
@@ -243,7 +243,7 @@ func (h *VoipHandler) SendDTMF(c *gin.Context) {
 func (h *VoipHandler) GetServerStatus(c *gin.Context) {
 	host := h.cfg.VoipServerHost
 	if host == "" {
-		host = "147.139.176.214"
+		host = "monicall.tpfx.co.id"
 	}
 
 	ports := map[string]string{

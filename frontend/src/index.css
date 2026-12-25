@@ -3,15 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --theme-bg: #0f172a;
-  --theme-surface: #1e293b;
-  --theme-text: #f8fafc;
-  --theme-text-muted: #94a3b8;
+  --theme-bg: #09090b;
+  --theme-surface: #121215;
+  --theme-text: #f4f4f5;
+  --theme-text-muted: #a1a1aa;
   --theme-border: rgba(255, 255, 255, 0.08);
-  --theme-primary: #10b981;
-  --theme-secondary: #0d9488;
-  --theme-accent: #38bdf8;
-  --theme-neutral: #191d24;
+  --theme-primary: #0d9488;
+  --theme-secondary: #0f766e;
+  --theme-accent: #14b8a6;
+  --theme-neutral: #18181b;
 }
 
 body {

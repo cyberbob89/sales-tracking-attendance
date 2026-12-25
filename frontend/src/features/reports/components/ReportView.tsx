@@ -1789,7 +1789,7 @@ export const ReportView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
-            <h2 className="text-xl font-bold text-white">Laporan Konsolidasi & Rekapitulasi Omset (FR-17)</h2>
+            <h2 className="text-xl font-bold text-white">Laporan Konsolidasi & Rekapitulasi Omset</h2>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-teal-500/20 text-teal-300 border border-teal-500/30">
               Total Bulan Berjalan
             </span>
@@ -2605,7 +2605,7 @@ export const ReportView: React.FC = () => {
                     Input Per Tanggal & Akumulasi Otomatis ke Laporan Bulanan:
                   </span>
                   <span>
-                    Item tersimpan untuk tanggal <b>{selectedModalDate}</b>. Seluruh omset harian pada bulan ini otomatis terakumulasi ke dalam <b>Laporan Konsolidasi</b> dan mengupdate realisasi omset pada <b>Penetapan Target Penjualan Bulanan (FR-16)</b>.
+                    Item tersimpan untuk tanggal <b>{selectedModalDate}</b>. Seluruh omset harian pada bulan ini otomatis terakumulasi ke dalam <b>Laporan Konsolidasi</b> dan mengupdate realisasi omset pada <b>Penetapan Target Penjualan Bulanan</b>.
                   </span>
                 </div>
               </div>

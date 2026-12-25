@@ -23,7 +23,7 @@ export const createSalesOrAdminUser = async (params: {
   email: string;
   password: string;
   fullName: string;
-  role: 'admin' | 'team_leader' | 'sales';
+  role: 'super_admin' | 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver';
 }) => {
   const isolatedClient = createClient(supabaseUrl, supabaseAnonKey, {
     auth: {

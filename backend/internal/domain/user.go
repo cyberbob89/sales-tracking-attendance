@@ -10,8 +10,9 @@ import (
 type UserRole string
 
 const (
-	RoleAdmin UserRole = "admin"
-	RoleSales UserRole = "sales"
+	RoleSuperAdmin UserRole = "super_admin"
+	RoleAdmin      UserRole = "admin"
+	RoleSales      UserRole = "sales"
 )
 
 type UserProfile struct {

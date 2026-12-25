@@ -78,7 +78,7 @@ export interface UserItem {
   id: string;
   email: string;
   full_name: string;
-  role: 'admin' | 'team_leader' | 'sales';
+  role: 'super_admin' | 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver';
   is_active: boolean;
   phone?: string;
   leave_balance?: number;
@@ -135,6 +135,7 @@ export const UserManagement: React.FC = () => {
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [channels, setChannels] = useState<Array<{ id: string; channel_code: string; channel_name: string }>>([]);
   const [selectedChannelFilter, setSelectedChannelFilter] = useState('ALL');
+  const [selectedRoleFilter, setSelectedRoleFilter] = useState('ALL');
   const [userAssignments, setUserAssignments] = useState<Record<string, string[]>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -150,7 +151,7 @@ export const UserManagement: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState<'admin' | 'team_leader' | 'sales'>('sales');
+  const [role, setRole] = useState<'super_admin' | 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver'>('sales');
   const [password, setPassword] = useState('Sales12345!');
   const [confirmPassword, setConfirmPassword] = useState('Sales12345!');
   const [showPassword, setShowPassword] = useState(false);
@@ -188,7 +189,7 @@ export const UserManagement: React.FC = () => {
   const [editFullName, setEditFullName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
-  const [editRole, setEditRole] = useState<'admin' | 'team_leader' | 'sales'>('sales');
+  const [editRole, setEditRole] = useState<'super_admin' | 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver'>('sales');
   const [editIsActive, setEditIsActive] = useState<boolean>(true);
   const [editLeaveBalance, setEditLeaveBalance] = useState<number>(12);
   const [editJoinedAt, setEditJoinedAt] = useState<string>('');
@@ -244,15 +245,15 @@ export const UserManagement: React.FC = () => {
   // Current Authenticated User & WhatsApp Template State
   const { user: currentUser } = useAuthStore();
   const { hasOperationAccess } = useRbacStore();
-  const canEditWaTemplate = currentUser?.role === 'admin' || hasOperationAccess(currentUser?.role, 'wa_templates', 'edit');
+  const canEditWaTemplate = currentUser?.role === 'super_admin' || currentUser?.role === 'admin' || hasOperationAccess(currentUser?.role, 'wa_templates', 'edit');
 
   const [showWaTemplateModal, setShowWaTemplateModal] = useState(false);
   const [userWaTemplate, setUserWaTemplate] = useState('');
 
-  // VoIP Calling State (Server: 147.139.176.214)
+  // VoIP Calling State (Server: monicall.tpfx.co.id)
   const [voipModalOpen, setVoipModalOpen] = useState(false);
   const [voipTarget, setVoipTarget] = useState<VoipCallTarget | null>(null);
-  const VOIP_SERVER_IP = '147.139.176.214';
+  const VOIP_SERVER_IP = 'monicall.tpfx.co.id';
 
   const handleInitiateVoipCall = (user: UserItem) => {
     if (!user.phone) {
@@ -346,8 +347,8 @@ export const UserManagement: React.FC = () => {
       nama_user: targetUser.full_name,
       sender_name: currentUser?.full_name || 'Admin',
       nama_pengirim: currentUser?.full_name || 'Admin',
-      sender_role: currentUser?.role === 'admin' ? 'Administrator' : currentUser?.role === 'team_leader' ? 'Team Leader' : 'Staf Sales',
-      role: targetUser.role === 'admin' ? 'Administrator' : targetUser.role === 'team_leader' ? 'Team Leader' : 'Staf Sales',
+      sender_role: currentUser?.role === 'super_admin' ? 'Super Admin' : currentUser?.role === 'admin' ? 'Administrator' : currentUser?.role === 'team_leader' ? 'Team Leader' : 'Staf Sales',
+      role: targetUser.role === 'super_admin' ? 'Super Admin' : targetUser.role === 'admin' ? 'Administrator' : targetUser.role === 'team_leader' ? 'Team Leader' : 'Staf Sales',
       email: targetUser.email || '',
       phone: targetUser.phone || '',
       no_telp: targetUser.phone || '',
@@ -618,7 +619,7 @@ export const UserManagement: React.FC = () => {
           bank_account_number: editBankAccountNumber.trim() || null,
           bank_account_holder: editBankAccountHolder.trim() || null,
           basic_salary: Number(editBasicSalary) || 0,
-          ...(currentUser?.role === 'admin' && editPlainPassword.trim() ? { plain_password: editPlainPassword.trim() } : {}),
+          ...((currentUser?.role === 'super_admin' || currentUser?.role === 'admin') && editPlainPassword.trim() ? { plain_password: editPlainPassword.trim() } : {}),
         })
         .eq('id', editingUserId);
 
@@ -775,6 +776,7 @@ export const UserManagement: React.FC = () => {
       u.role.toLowerCase().includes(searchTerm.toLowerCase());
     
     if (!matchesSearch) return false;
+    if (selectedRoleFilter !== 'ALL' && u.role !== selectedRoleFilter) return false;
     if (selectedChannelFilter === 'ALL') return true;
     const userChs = getUserChannels(u.id);
     return userChs.includes(selectedChannelFilter);
@@ -798,12 +800,7 @@ export const UserManagement: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h2 className="text-xl font-bold text-white">Manajemen User (FR-13)</h2>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-              Supabase Cloud Auth & Assignee
-            </span>
-          </div>
+          <h2 className="text-xl font-bold text-white">Manajemen User</h2>
           <p className="text-xs text-slate-400 mt-1">
             Kelola hak akses pengguna, penetapan password awal, plotting toko penempatan aktif (bisa multi-sales per toko), dan fitur kirim link reset password.
           </p>
@@ -936,7 +933,21 @@ export const UserManagement: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={selectedRoleFilter}
+            onChange={(e) => setSelectedRoleFilter(e.target.value)}
+            className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+          >
+            <option value="ALL">Semua Role</option>
+            <option value="super_admin">Super Admin</option>
+            <option value="admin">Administrator</option>
+            <option value="team_leader">Team Leader</option>
+            <option value="sales">Sales</option>
+            <option value="dc">DC (Gudang)</option>
+            <option value="driver">Driver</option>
+          </select>
+
           <select
             value={selectedChannelFilter}
             onChange={(e) => setSelectedChannelFilter(e.target.value)}
@@ -1067,7 +1078,7 @@ export const UserManagement: React.FC = () => {
                               type="button"
                               onClick={() => handleInitiateVoipCall(u)}
                               className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 hover:text-sky-300 font-mono text-[10px] transition-all cursor-pointer shadow-xs group"
-                              title={`Panggil Telepon VoIP via Server 147.139.176.214 (${u.phone})`}
+                              title={`Panggil Telepon VoIP via Server ${VOIP_SERVER_IP} (${u.phone})`}
                             >
                               <PhoneCall className="w-3 h-3 text-sky-400 group-hover:scale-110 transition-transform" />
                               <span>VoIP</span>
@@ -1088,13 +1099,19 @@ export const UserManagement: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-5">
                       <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold uppercase font-mono tracking-wider ${
-                        u.role === 'admin' 
+                        u.role === 'super_admin'
+                          ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/40'
+                          : u.role === 'admin' 
                           ? 'bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/40' 
                           : u.role === 'team_leader'
                           ? 'bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/40'
+                          : u.role === 'dc'
+                          ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40'
+                          : u.role === 'driver'
+                          ? 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/40'
                           : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40'
                       }`}>
-                        {u.role === 'team_leader' ? 'TEAM LEADER' : u.role}
+                        {u.role === 'super_admin' ? 'SUPER ADMIN' : u.role === 'team_leader' ? 'TEAM LEADER' : u.role === 'dc' ? 'DC' : u.role === 'driver' ? 'DRIVER' : u.role}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-center">
@@ -1154,7 +1171,7 @@ export const UserManagement: React.FC = () => {
                           type="button"
                           onClick={() => handleInitiateVoipCall(u)}
                           className="p-1.5 text-sky-400 hover:text-sky-300 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 rounded-lg transition-colors cursor-pointer inline-flex items-center shadow-xs"
-                          title={`Panggil Telepon VoIP via Server 147.139.176.214: ${u.full_name} (${u.phone})`}
+                          title={`Panggil Telepon VoIP via Server ${VOIP_SERVER_IP}: ${u.full_name} (${u.phone})`}
                         >
                           <PhoneCall className="w-3.5 h-3.5" />
                         </button>
@@ -1380,12 +1397,17 @@ export const UserManagement: React.FC = () => {
                       <ShieldCheck className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
                       <select 
                         value={role}
-                        onChange={(e) => setRole(e.target.value as 'admin' | 'team_leader' | 'sales')}
+                        onChange={(e) => setRole(e.target.value as 'super_admin' | 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver')}
                         className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 cursor-pointer"
                       >
                         <option value="sales">Sales (Staf Lapangan / Mobile)</option>
                         <option value="team_leader">Team Leader (Pimpinan Tim Sales)</option>
-                        <option value="admin">Administrator (Web Admin Panel)</option>
+                        <option value="dc">DC (Distribution Center / Gudang)</option>
+                        <option value="driver">Driver (Pengiriman Barang)</option>
+                        <option value="admin">Administrator (Admin Operasional)</option>
+                        {currentUser?.role === 'super_admin' && (
+                          <option value="super_admin">Super Admin (Master Core Aplikasi)</option>
+                        )}
                       </select>
                     </div>
                   </div>
@@ -2081,12 +2103,17 @@ export const UserManagement: React.FC = () => {
                         <ShieldCheck className="w-4 h-4 absolute left-3 top-2.5 text-slate-500" />
                         <select 
                           value={editRole}
-                          onChange={(e) => setEditRole(e.target.value as 'admin' | 'team_leader' | 'sales')}
+                          onChange={(e) => setEditRole(e.target.value as 'super_admin' | 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver')}
                           className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500 cursor-pointer"
                         >
                           <option value="sales">Sales (Staf Lapangan / Mobile)</option>
                           <option value="team_leader">Team Leader (Pimpinan Tim Sales)</option>
-                          <option value="admin">Administrator (Web Admin Panel)</option>
+                          <option value="dc">DC (Distribution Center / Gudang)</option>
+                          <option value="driver">Driver (Pengiriman Barang)</option>
+                          <option value="admin">Administrator (Admin Operasional)</option>
+                          {currentUser?.role === 'super_admin' && (
+                            <option value="super_admin">Super Admin (Master Core Aplikasi)</option>
+                          )}
                         </select>
                       </div>
                     </div>
@@ -2204,7 +2231,7 @@ export const UserManagement: React.FC = () => {
                         <Lock className="w-3.5 h-3.5 text-amber-400" />
                         <label className="text-xs font-semibold text-slate-200">Kata Sandi Akun</label>
                       </div>
-                      {currentUser?.role === 'admin' ? (
+                      {(currentUser?.role === 'super_admin' || currentUser?.role === 'admin') ? (
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center space-x-1">
                           <ShieldCheck className="w-3 h-3 text-emerald-400" />
                           <span>Admin View Access</span>
@@ -2219,7 +2246,7 @@ export const UserManagement: React.FC = () => {
 
                     <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 font-mono text-xs">
                       <div className="flex-1">
-                        {currentUser?.role === 'admin' ? (
+                        {(currentUser?.role === 'super_admin' || currentUser?.role === 'admin') ? (
                           <div className="relative flex items-center">
                             <input
                               type={showPlainPassword ? 'text' : 'password'}
@@ -2717,13 +2744,19 @@ export const UserManagement: React.FC = () => {
                   <div className="flex items-center space-x-2">
                     <h3 className="text-base font-bold text-white">{detailUser.full_name}</h3>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono tracking-wider ${
-                      detailUser.role === 'admin' 
+                      detailUser.role === 'super_admin'
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        : detailUser.role === 'admin' 
                         ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' 
                         : detailUser.role === 'team_leader'
                         ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+                        : detailUser.role === 'dc'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        : detailUser.role === 'driver'
+                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
                         : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                     }`}>
-                      {detailUser.role === 'team_leader' ? 'TEAM LEADER' : detailUser.role}
+                      {detailUser.role === 'super_admin' ? 'SUPER ADMIN' : detailUser.role === 'team_leader' ? 'TEAM LEADER' : detailUser.role === 'dc' ? 'DC' : detailUser.role === 'driver' ? 'DRIVER' : detailUser.role}
                     </span>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                       detailUser.is_active 
@@ -2763,7 +2796,7 @@ export const UserManagement: React.FC = () => {
                     className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-400 text-xs font-medium transition-all cursor-pointer"
                   >
                     <PhoneCall className="w-3.5 h-3.5" />
-                    <span>Panggil VoIP (147.139.176.214)</span>
+                    <span>Panggil VoIP ({VOIP_SERVER_IP})</span>
                   </button>
                 </>
               ) : (

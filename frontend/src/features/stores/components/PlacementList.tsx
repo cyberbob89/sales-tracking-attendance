@@ -40,7 +40,7 @@ interface SalesStaffItem {
   id: string;
   full_name: string;
   email: string;
-  role: 'admin' | 'team_leader' | 'sales';
+  role: 'super_admin' | 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver';
   is_active: boolean;
   avatar_url?: string;
   assignedStores: StoreItem[];
@@ -260,12 +260,7 @@ export const PlacementList: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center space-x-2">
-            <h2 className="text-xl font-bold text-white">List Penempatan Staf & Toko (FR-14)</h2>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-teal-500/20 text-teal-400 border border-teal-500/30">
-              Multi-Store Assignment Directory
-            </span>
-          </div>
+          <h2 className="text-xl font-bold text-white">List Penempatan Staf & Toko</h2>
           <p className="text-xs text-slate-400 mt-1">
             Direktori penempatan resmi staf sales lapangan. Staf dapat ditempatkan di multiple toko (roving) dan absensi Clock In dibatasi sesuai toko alokasi.
           </p>

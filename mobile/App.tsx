@@ -34,6 +34,7 @@ import {
 } from './src/components/UserProfileMenuModal';
 import { UserProfileDetailModal } from './src/components/UserProfileDetailModal';
 import { VirtualAssistantModal } from './src/components/VirtualAssistantModal';
+import { APP_COLORS } from './src/theme/tokens';
 import { supabase } from './src/services/supabase';
 import { fetchRolePermissions, canAccessMenu, RolePermissionsMap } from './src/services/rbac';
 import { fetchUserNotifications } from './src/services/approval';
@@ -343,14 +344,14 @@ function MainApp() {
       {/* Global Mobile Top Header */}
       <View style={styles.topHeader}>
         <View style={styles.headerLeft}>
-          <View style={styles.headerLogo}>
-            <Ionicons name="shield-checkmark" size={16} color="#10b981" />
-          </View>
+          <Image source={require('./assets/icon.png')} style={styles.headerLogoImg} />
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle} numberOfLines={1}>SALES TRACKING</Text>
+            <Text style={styles.headerTitle} numberOfLines={1}>Sales Tracking</Text>
             <Text style={styles.headerUser} numberOfLines={1}>
-              {user.full_name} •{' '}
-              <Text style={{ color: '#10b981', fontWeight: 'bold' }}>{user.role.toUpperCase()}</Text>
+              {user.full_name} ·{' '}
+              <Text style={{ color: APP_COLORS.primaryLight, fontWeight: '600' }}>
+                {user.role.replace('_', ' ').toUpperCase()}
+              </Text>
             </Text>
           </View>
         </View>
@@ -378,22 +379,6 @@ function MainApp() {
                 </Text>
               </View>
             )}
-          </TouchableOpacity>
-
-          {/* Virtual Assistant AI Button */}
-          <TouchableOpacity
-            style={[
-              styles.notifBtn,
-              {
-                borderColor: 'rgba(16, 185, 129, 0.4)',
-                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-              },
-            ]}
-            onPress={() => setShowAssistantModal(true)}
-            activeOpacity={0.7}
-            accessibilityLabel="Virtual Assistant AI"
-          >
-            <Ionicons name="sparkles" size={18} color="#10b981" />
           </TouchableOpacity>
 
           {/* User Profile Avatar / Menu Trigger Button */}
@@ -481,20 +466,19 @@ function MainApp() {
         />
       )}
 
-      {/* Floating Logo Button to Start Chat with Virtual Assistant */}
+      {/* Floating Circular Logo Button to Start Chat with Sales Assistant */}
       {!showAssistantModal && user && (
         <TouchableOpacity
           style={styles.floatingAssistantBtn}
           onPress={() => setShowAssistantModal(true)}
           activeOpacity={0.85}
-          accessibilityLabel="Start Chat dengan Virtual Assistant"
+          accessibilityLabel="Buka Sales Assistant"
         >
-          <View style={styles.floatingAssistantInner}>
-            <Ionicons name="sparkles" size={22} color="#ffffff" />
-            <View style={styles.floatingAssistantBadge}>
-              <Text style={styles.floatingAssistantBadgeText}>AI</Text>
-            </View>
-          </View>
+          <Image
+            source={require('./assets/icon.png')}
+            style={styles.floatingAssistantLogo}
+            resizeMode="cover"
+          />
         </TouchableOpacity>
       )}
 
@@ -507,7 +491,7 @@ function MainApp() {
           <Ionicons
             name={activeTab === 'dashboard' ? 'grid' : 'grid-outline'}
             size={20}
-            color={activeTab === 'dashboard' ? '#10b981' : '#64748b'}
+            color={activeTab === 'dashboard' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
           />
           <Text style={[styles.navText, activeTab === 'dashboard' && styles.navTextActive]}>
             Beranda
@@ -522,7 +506,7 @@ function MainApp() {
             <Ionicons
               name={activeTab === 'sales' ? 'trending-up' : 'trending-up-outline'}
               size={20}
-              color={activeTab === 'sales' ? '#10b981' : '#64748b'}
+              color={activeTab === 'sales' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
             />
             <Text style={[styles.navText, activeTab === 'sales' && styles.navTextActive]}>
               Penjualan
@@ -538,7 +522,7 @@ function MainApp() {
             <Ionicons
               name={activeTab === 'attendance' ? 'finger-print' : 'finger-print-outline'}
               size={20}
-              color={activeTab === 'attendance' ? '#10b981' : '#64748b'}
+              color={activeTab === 'attendance' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
             />
             <Text style={[styles.navText, activeTab === 'attendance' && styles.navTextActive]}>
               Absensi
@@ -555,7 +539,7 @@ function MainApp() {
               <Ionicons
                 name={activeTab === 'leaves' ? 'calendar' : 'calendar-outline'}
                 size={20}
-                color={activeTab === 'leaves' ? '#10b981' : '#64748b'}
+                color={activeTab === 'leaves' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
               />
               {unreadNotifCount > 0 && (
                 <View style={styles.bottomNavDot} />
@@ -576,7 +560,7 @@ function MainApp() {
             <Ionicons
               name={activeTab === 'benefits' ? 'wallet' : 'wallet-outline'}
               size={20}
-              color={activeTab === 'benefits' ? '#10b981' : '#64748b'}
+              color={activeTab === 'benefits' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
             />
             <Text style={[styles.navText, activeTab === 'benefits' && styles.navTextActive]}>
               Benefit
@@ -593,7 +577,7 @@ function MainApp() {
             <Ionicons
               name={activeTab === 'customers' ? 'heart-circle' : 'heart-circle-outline'}
               size={20}
-              color={activeTab === 'customers' ? '#10b981' : '#64748b'}
+              color={activeTab === 'customers' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
             />
             <Text style={[styles.navText, activeTab === 'customers' && styles.navTextActive]}>
               Customer
@@ -610,7 +594,7 @@ function MainApp() {
             <Ionicons
               name={activeTab === 'users' ? 'people' : 'people-outline'}
               size={20}
-              color={activeTab === 'users' ? '#10b981' : '#64748b'}
+              color={activeTab === 'users' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
             />
             <Text style={[styles.navText, activeTab === 'users' && styles.navTextActive]}>
               User
@@ -627,7 +611,7 @@ function MainApp() {
             <Ionicons
               name={activeTab === 'stores' ? 'storefront' : 'storefront-outline'}
               size={20}
-              color={activeTab === 'stores' ? '#10b981' : '#64748b'}
+              color={activeTab === 'stores' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
             />
             <Text style={[styles.navText, activeTab === 'stores' && styles.navTextActive]}>
               Toko
@@ -644,7 +628,7 @@ function MainApp() {
             <Ionicons
               name={activeTab === 'mpp' ? 'briefcase' : 'briefcase-outline'}
               size={20}
-              color={activeTab === 'mpp' ? '#10b981' : '#64748b'}
+              color={activeTab === 'mpp' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
             />
             <Text style={[styles.navText, activeTab === 'mpp' && styles.navTextActive]}>
               MPP
@@ -661,7 +645,7 @@ function MainApp() {
             <Ionicons
               name={activeTab === 'settings' ? 'settings' : 'settings-outline'}
               size={20}
-              color={activeTab === 'settings' ? '#10b981' : '#64748b'}
+              color={activeTab === 'settings' ? APP_COLORS.primaryLight : APP_COLORS.textDim}
             />
             <Text style={[styles.navText, activeTab === 'settings' && styles.navTextActive]}>
               Setting
@@ -682,7 +666,7 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#020617' },
+  safeArea: { flex: 1, backgroundColor: APP_COLORS.bg },
   loadingContainer: {
     flex: 1,
     backgroundColor: '#f4f5f7',
@@ -701,11 +685,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0f172a',
+    backgroundColor: APP_COLORS.surface,
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1e293b',
+    borderBottomColor: APP_COLORS.border,
   },
   headerLeft: {
     flex: 1,
@@ -720,35 +704,32 @@ const styles = StyleSheet.create({
     gap: 8,
     flexShrink: 0,
   },
-  headerLogo: {
+  headerLogoImg: {
     width: 32,
     height: 32,
-    borderRadius: 10,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: APP_COLORS.border,
   },
-  headerTitle: { fontSize: 12, fontWeight: '800', color: '#fff', letterSpacing: 0.5 },
-  headerUser: { fontSize: 10, color: '#94a3b8', marginTop: 1 },
+  headerTitle: { fontSize: 13, fontWeight: '700', color: APP_COLORS.text },
+  headerUser: { fontSize: 11, color: APP_COLORS.textMuted, marginTop: 1 },
   logoutBtn: {
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#1e293b',
+    backgroundColor: APP_COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: APP_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   profileTriggerBtn: {
     width: 38,
     height: 38,
-    borderRadius: 12,
-    backgroundColor: '#1e293b',
-    borderWidth: 1.5,
-    borderColor: '#334155',
+    borderRadius: 10,
+    backgroundColor: APP_COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: APP_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -756,7 +737,7 @@ const styles = StyleSheet.create({
   headerAvatar: {
     width: 34,
     height: 34,
-    borderRadius: 10,
+    borderRadius: 9,
   },
   avatarStatusBadge: {
     position: 'absolute',
@@ -766,28 +747,28 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     borderWidth: 1.5,
-    borderColor: '#020617',
+    borderColor: APP_COLORS.bg,
   },
   notifBtn: {
     width: 38,
     height: 38,
     borderRadius: 10,
-    backgroundColor: '#1e293b',
+    backgroundColor: APP_COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: APP_COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   notifBtnActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderColor: 'rgba(16, 185, 129, 0.4)',
+    backgroundColor: 'rgba(13, 148, 136, 0.14)',
+    borderColor: 'rgba(20, 184, 166, 0.4)',
   },
   notifBadge: {
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: '#ef4444',
+    backgroundColor: APP_COLORS.danger,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
@@ -795,7 +776,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     borderWidth: 1.5,
-    borderColor: '#0f172a',
+    borderColor: APP_COLORS.surface,
   },
   notifBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
   bottomNavDot: {
@@ -805,57 +786,42 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#ef4444',
+    backgroundColor: APP_COLORS.danger,
     borderWidth: 1,
-    borderColor: '#0f172a',
+    borderColor: APP_COLORS.surface,
   },
   screenContainer: { flex: 1 },
   bottomNav: {
     flexDirection: 'row',
-    backgroundColor: '#0f172a',
+    backgroundColor: APP_COLORS.surface,
     borderTopWidth: 1,
-    borderTopColor: '#1e293b',
+    borderTopColor: APP_COLORS.border,
     paddingVertical: 8,
     paddingHorizontal: 4,
   },
   navItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  navText: { fontSize: 9, color: '#64748b', marginTop: 3, fontWeight: '500' },
-  navTextActive: { color: '#10b981', fontWeight: '700' },
+  navText: { fontSize: 10, color: APP_COLORS.textDim, marginTop: 3, fontWeight: '500' },
+  navTextActive: { color: APP_COLORS.primaryLight, fontWeight: '700' },
   floatingAssistantBtn: {
     position: 'absolute',
-    bottom: 65,
-    right: 18,
+    bottom: 68,
+    right: 16,
     zIndex: 9999,
-    shadowColor: '#10b981',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  floatingAssistantInner: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#059669',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#34d399',
-  },
-  floatingAssistantBadge: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    backgroundColor: '#020617',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: APP_COLORS.surface,
     borderWidth: 1.5,
-    borderColor: '#10b981',
-    borderRadius: 8,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
+    borderColor: APP_COLORS.border,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  floatingAssistantBadgeText: {
-    color: '#10b981',
-    fontSize: 8,
-    fontWeight: '900',
+  floatingAssistantLogo: {
+    width: '100%',
+    height: '100%',
   },
 });

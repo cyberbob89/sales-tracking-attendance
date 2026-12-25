@@ -99,7 +99,12 @@ export const SYSTEM_MENUS: MenuItemDef[] = [
   { id: 'wa_templates', label: 'Template Pesan WhatsApp', description: 'Kustomisasi template chat WhatsApp untuk customer dan user', category: 'system', isSubMenu: true, parentId: 'settings', parentLabel: 'Pengaturan Sistem' },
 ];
 
+const FULL_ACCESS_PERMISSIONS: Record<string, MenuPermission> = Object.fromEntries(
+  SYSTEM_MENUS.map((m) => [m.id, { can_view: true, can_create: true, can_edit: true, can_delete: true }])
+);
+
 export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermission>> = {
+  super_admin: { ...FULL_ACCESS_PERMISSIONS },
   admin: {
     login_web: { can_view: true, can_create: true, can_edit: true, can_delete: true },
     login_mobile: { can_view: true, can_create: true, can_edit: true, can_delete: true },
@@ -260,6 +265,30 @@ export const DEFAULT_RBAC_PERMISSIONS: Record<UserRole, Record<string, MenuPermi
     settings_config: { can_view: false, can_create: false, can_edit: false, can_delete: false },
     settings_theme: { can_view: true, can_create: false, can_edit: true, can_delete: false },
     wa_templates: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+  },
+  dc: {
+    login_web: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    login_mobile: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    dashboard: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    attendance: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    dc_management: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    leave: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    benefits: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    benefit_claims: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    stock_opname: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+    stock_opname_receiving: { can_view: true, can_create: true, can_edit: true, can_delete: false },
+  },
+  driver: {
+    login_web: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    login_mobile: { can_view: true, can_create: true, can_edit: true, can_delete: true },
+    dashboard: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    attendance: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    dc_management: { can_view: true, can_create: false, can_edit: true, can_delete: false },
+    visits: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    stores: { can_view: true, can_create: false, can_edit: false, can_delete: false },
+    leave: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    benefits: { can_view: true, can_create: true, can_edit: false, can_delete: false },
+    benefit_claims: { can_view: true, can_create: true, can_edit: false, can_delete: false },
   },
 };
 
@@ -429,15 +458,16 @@ export const useRbacStore = create<RbacState>((set, get) => ({
       const { permissions } = get();
 
       const upsertRows: any[] = [];
-      const roles: UserRole[] = ['admin', 'team_leader', 'sales'];
+      const roles: UserRole[] = ['super_admin', 'admin', 'team_leader', 'sales', 'dc', 'driver'];
 
       roles.forEach((r) => {
         SYSTEM_MENUS.forEach((menu) => {
+          const isMaster = r === 'super_admin';
           const perm = permissions[r]?.[menu.id] || {
-            can_view: r === 'admin',
-            can_create: r === 'admin',
-            can_edit: r === 'admin',
-            can_delete: r === 'admin',
+            can_view: isMaster || r === 'admin',
+            can_create: isMaster || r === 'admin',
+            can_edit: isMaster || r === 'admin',
+            can_delete: isMaster || r === 'admin',
           };
 
           upsertRows.push({
@@ -469,8 +499,8 @@ export const useRbacStore = create<RbacState>((set, get) => ({
 
   hasMenuAccess: (role, menuId) => {
     if (!role) return false;
-    // Admin always has bypass access to all menus
-    if (role === 'admin') return true;
+    // Super Admin always has unrestricted access to all menus
+    if (role === 'super_admin') return true;
 
     const rolePerms = get().permissions[role];
     if (!rolePerms) return false;
@@ -489,7 +519,7 @@ export const useRbacStore = create<RbacState>((set, get) => ({
 
   hasOperationAccess: (role, menuId, operation) => {
     if (!role) return false;
-    if (role === 'admin') return true;
+    if (role === 'super_admin') return true;
 
     const rolePerms = get().permissions[role];
     if (!rolePerms || !rolePerms[menuId]) {

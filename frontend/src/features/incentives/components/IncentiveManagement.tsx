@@ -424,7 +424,7 @@ export const IncentiveManagement: React.FC<IncentiveManagementProps> = ({
           <div className="flex items-center space-x-2">
             <h3 className="text-base font-bold text-white flex items-center space-x-2">
               <Award className="w-5 h-5 text-amber-400" />
-              <span>Insentif & Komisi Penjualan Sales (FR-20)</span>
+              <span>Insentif & Komisi Penjualan Sales</span>
             </h3>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
               Kalkulator Komisi
@@ -583,7 +583,7 @@ export const IncentiveManagement: React.FC<IncentiveManagementProps> = ({
             <div className="flex items-center space-x-2">
               <CheckCircle2 className="w-4 h-4 text-teal-400 shrink-0" />
               <span>
-                Target dan Realisasi Omset disinkronkan langsung dari <b>Laporan Konsolidasi & Rekapitulasi Omset (FR-17)</b> berdasarkan cabang penempatan resmi masing-masing sales.
+                Target dan Realisasi Omset disinkronkan langsung dari <b>Laporan Konsolidasi & Rekapitulasi Omset</b> berdasarkan cabang penempatan resmi masing-masing sales.
               </span>
             </div>
           </div>

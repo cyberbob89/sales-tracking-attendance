@@ -12,9 +12,11 @@
     },
     "userInterfaceStyle": "dark",
     "ios": {
+      "bundleIdentifier": "com.kolibrinektara.salestracking",
       "supportsTablet": true
     },
     "android": {
+      "package": "com.kolibrinektara.salestracking",
       "adaptiveIcon": {
         "backgroundColor": "#020617",
         "foregroundImage": "./assets/android-icon-foreground.png",

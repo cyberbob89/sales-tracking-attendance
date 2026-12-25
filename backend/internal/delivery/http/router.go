@@ -128,7 +128,7 @@ func SetupRouter(p RouterParams) *gin.Engine {
 
 			// Web Admin Only Routes (Role-Based Access Control)
 			adminGroup := authGroup.Group("/admin")
-			adminGroup.Use(p.AuthMiddleware.RequireRole(domain.RoleAdmin))
+			adminGroup.Use(p.AuthMiddleware.RequireRole(domain.RoleSuperAdmin, domain.RoleAdmin))
 			{
 				// User Management
 				adminGroup.GET("/users", p.AdminHandler.ListUsers)

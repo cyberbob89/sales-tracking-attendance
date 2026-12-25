@@ -53,7 +53,7 @@ func LoadConfig() (*Config, error) {
 		SupabaseServiceKey: getEnv("SUPABASE_SERVICE_ROLE_KEY", ""),
 		SupabaseJWTSecret:  getEnv("SUPABASE_JWT_SECRET", "super-secret-jwt-token-key-for-local-development-only"),
 		CORSAllowedOrigins: corsOrigins,
-		VoipServerHost:     getEnv("VOIP_SERVER_HOST", "147.139.176.214"),
+		VoipServerHost:     getEnv("VOIP_SERVER_HOST", "monicall.tpfx.co.id"),
 		VoipServerSipPort:  getEnv("VOIP_SERVER_SIP_PORT", "5060"),
 		VoipServerAmiPort:  getEnv("VOIP_SERVER_AMI_PORT", "5038"),
 		VoipServerHttpPort: getEnv("VOIP_SERVER_HTTP_PORT", "8089"),

@@ -88,7 +88,7 @@ export const LeaveManagement: React.FC = () => {
   // Hierarchy State
   const [teamMemberIds, setTeamMemberIds] = useState<string[]>([]);
   const [viewScope, setViewScope] = useState<'all' | 'inbox' | 'my'>(
-    user?.role === 'admin' ? 'all' : user?.role === 'team_leader' ? 'inbox' : 'my'
+    (user?.role === 'super_admin' || user?.role === 'admin') ? 'all' : user?.role === 'team_leader' ? 'inbox' : 'my'
   );
 
   const triggerSuccess = (msg: string) => {
@@ -100,7 +100,7 @@ export const LeaveManagement: React.FC = () => {
   const isItemInApproverScope = useCallback((item: LeaveRequestItem) => {
     if (!user) return false;
     if (item.user_id === user.id) return false; // Cannot approve own request
-    if (user.role === 'admin') return true; // Administrator can approve any request
+    if (user.role === 'super_admin' || user.role === 'admin') return true; // Administrator can approve any request
     if (user.role === 'team_leader') {
       return item.designated_approver_id === user.id || teamMemberIds.includes(item.user_id) || item.approved_by === user.id;
     }
@@ -382,7 +382,7 @@ export const LeaveManagement: React.FC = () => {
   // Requests visible in "Semua Permohonan" based on role hierarchy
   const allScopeRequests = useMemo(() => {
     if (!user) return [];
-    if (user.role === 'admin') return requests;
+    if (user.role === 'super_admin' || user.role === 'admin') return requests;
     if (user.role === 'team_leader') {
       return requests.filter((r) => isItemInApproverScope(r));
     }
@@ -411,7 +411,7 @@ export const LeaveManagement: React.FC = () => {
           // 'all': admin sees all, team_leader sees subordinates only, others see own
           if (user?.role === 'team_leader') {
             if (!isItemInApproverScope(r)) return false;
-          } else if (user?.role !== 'admin' && r.user_id !== user?.id) {
+          } else if (user?.role !== 'super_admin' && user?.role !== 'admin' && r.user_id !== user?.id) {
             return false;
           }
         }
@@ -450,7 +450,7 @@ export const LeaveManagement: React.FC = () => {
           <div className="flex items-center space-x-2">
             <h3 className="text-base font-bold text-white flex items-center space-x-2">
               <CalendarCheck className="w-5 h-5 text-teal-400" />
-              <span>Pengajuan Cuti & Izin Lapangan (FR-19)</span>
+              <span>Pengajuan Cuti & Izin Lapangan</span>
             </h3>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-teal-500/20 text-teal-300 border border-teal-500/30">
               Leave & Approval Hub
@@ -560,7 +560,7 @@ export const LeaveManagement: React.FC = () => {
       </div>
 
       {/* View Scope Tabs for Hierarchy Approvers */}
-      {(user?.role === 'admin' || user?.role === 'team_leader') && (
+      {(user?.role === 'super_admin' || user?.role === 'admin' || user?.role === 'team_leader') && (
         <div className="flex items-center space-x-2 border-b border-slate-800 pb-3">
           <button
             onClick={() => setViewScope('inbox')}
@@ -798,7 +798,7 @@ export const LeaveManagement: React.FC = () => {
                             ) : (
                               <span className="text-[10px] text-slate-500 italic mr-1">Bukan Jalur Approval</span>
                             )}
-                            {(user?.role === 'admin' || item.user_id === user?.id) && (
+                            {(user?.role === 'super_admin' || user?.role === 'admin' || item.user_id === user?.id) && (
                               <button
                                 onClick={() => handleDelete(item.id)}
                                 className="p-1.5 text-slate-500 hover:text-slate-300 rounded-lg transition-colors cursor-pointer"
@@ -809,7 +809,7 @@ export const LeaveManagement: React.FC = () => {
                             )}
                           </div>
                         ) : (
-                          (user?.role === 'admin' || item.user_id === user?.id) && (
+                          (user?.role === 'super_admin' || user?.role === 'admin' || item.user_id === user?.id) && (
                             <button
                               onClick={() => handleDelete(item.id)}
                               className="p-1.5 text-slate-500 hover:text-rose-400 rounded-lg transition-colors cursor-pointer"

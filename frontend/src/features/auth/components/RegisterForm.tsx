@@ -10,7 +10,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSwitchToLogin }) =
   const { register, isLoading, error, clearError } = useAuthStore();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<'admin' | 'team_leader' | 'sales'>('sales');
+  const [role, setRole] = useState<'admin' | 'team_leader' | 'sales' | 'dc' | 'driver'>('sales');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -136,11 +136,13 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSwitchToLogin }) =
             <label className="block text-xs font-medium text-slate-300 mb-1">Hak Akses (Role)</label>
             <select
               value={role}
-              onChange={(e) => setRole(e.target.value as 'admin' | 'team_leader' | 'sales')}
+              onChange={(e) => setRole(e.target.value as 'admin' | 'team_leader' | 'sales' | 'dc' | 'driver')}
               className="w-full bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-100 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-colors cursor-pointer"
             >
               <option value="sales">Sales (Staf Lapangan / Input Transaksi)</option>
               <option value="team_leader">Team Leader (Pimpinan Tim Sales)</option>
+              <option value="dc">DC (Distribution Center / Gudang)</option>
+              <option value="driver">Driver (Pengiriman Barang)</option>
               <option value="admin">Administrator (Web Admin / Backoffice)</option>
             </select>
           </div>

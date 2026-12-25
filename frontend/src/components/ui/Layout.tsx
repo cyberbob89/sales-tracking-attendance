@@ -166,16 +166,15 @@ export const Layout: React.FC<LayoutProps> = ({
 
   const navigationItems: NavigationItem[] = [
     { id: 'dashboard', label: 'Dashboard Utama', icon: LayoutDashboard },
-    { id: 'users', label: 'Manajemen User', icon: Users, badge: 'FR-13' },
-    { id: 'assignments', label: 'List Penempatan', icon: MapPin, badge: 'FR-14' },
-    { id: 'attendance', label: 'Absensi Multi-Toko', icon: Clock, badge: 'LIVE' },
-    { id: 'visits', label: 'Rute & Kunjungan Toko', icon: Route, badge: 'FR-18' },
-    { id: 'leave', label: 'Pengajuan Cuti & Izin', icon: CalendarCheck, badge: 'FR-19' },
+    { id: 'users', label: 'Manajemen User', icon: Users },
+    { id: 'assignments', label: 'List Penempatan', icon: MapPin },
+    { id: 'attendance', label: 'Absensi Multi-Toko', icon: Clock },
+    { id: 'visits', label: 'Rute & Kunjungan Toko', icon: Route },
+    { id: 'leave', label: 'Pengajuan Cuti & Izin', icon: CalendarCheck },
     { 
       id: 'benefits', 
       label: 'Benefit & Reimbursement', 
       icon: Wallet, 
-      badge: 'KLAIM',
       subItems: [
         { id: 'my_claims', label: 'Klaim Benefit Saya', rbacMenuId: 'benefit_claims' },
         { id: 'inbox', label: 'Inbox Approval & Verifikasi', rbacMenuId: 'benefit_inbox' },
@@ -186,7 +185,6 @@ export const Layout: React.FC<LayoutProps> = ({
       id: 'customers', 
       label: 'Customer & CRM', 
       icon: HeartHandshake, 
-      badge: 'BARU',
       subItems: [
         { id: 'follow_up', label: 'Follow Up Customer', rbacMenuId: 'customer_follow_up' },
         { id: 'x2c', label: 'Experience to Customer (X2C)', rbacMenuId: 'customer_x2c' },
@@ -196,7 +194,6 @@ export const Layout: React.FC<LayoutProps> = ({
       id: 'mpp', 
       label: 'MPP (Man Power Planning)', 
       icon: Briefcase, 
-      badge: 'HR',
       subItems: [
         { id: 'jobs', label: 'Lowongan Kerja', rbacMenuId: 'mpp_jobs' },
         { id: 'applicants', label: 'Daftar Pelamar', rbacMenuId: 'mpp_applicants' },
@@ -206,7 +203,6 @@ export const Layout: React.FC<LayoutProps> = ({
       id: 'payroll', 
       label: 'Payroll & Gaji', 
       icon: CreditCard, 
-      badge: 'GAJI',
       subItems: [
         { id: 'calculation', label: 'Kalkulasi & Slip Gaji', rbacMenuId: 'payroll_calculation' },
         { id: 'overtime', label: 'Setting Lembur Karyawan', rbacMenuId: 'payroll_overtime' },
@@ -215,13 +211,12 @@ export const Layout: React.FC<LayoutProps> = ({
       ]
     },
     { id: 'stores', label: 'Master Toko & Cabang', icon: Store },
-    { id: 'dc', label: 'Distribution Center', icon: Warehouse, badge: 'DC', rbacMenuId: 'dc_management' },
-    { id: 'products', label: 'Katalog & Harga Master', icon: Package, badge: 'FR-15' },
+    { id: 'dc', label: 'Distribution Center', icon: Warehouse, rbacMenuId: 'dc_management' },
+    { id: 'products', label: 'Katalog & Harga Master', icon: Package },
     { 
       id: 'targets', 
       label: 'Penetapan Target Omset', 
       icon: Target, 
-      badge: 'FR-16',
       subItems: [
         { id: 'sales', label: 'Target Omset Sales', rbacMenuId: 'target_sales' },
         { id: 'stores', label: 'Target Toko & Cabang', rbacMenuId: 'target_stores' },
@@ -231,7 +226,6 @@ export const Layout: React.FC<LayoutProps> = ({
       id: 'reports', 
       label: 'Laporan Konsolidasi', 
       icon: FileSpreadsheet,
-      badge: 'PRODUK',
       subItems: [
         { id: 'omset', label: 'Laporan Omset', rbacMenuId: 'report_omset' },
         { id: 'focus_products', label: 'Laporan Produk Fokus', rbacMenuId: 'report_focus_products' },
@@ -242,7 +236,6 @@ export const Layout: React.FC<LayoutProps> = ({
       id: 'stock_opname', 
       label: 'Stock Opname', 
       icon: Boxes,
-      badge: 'STOK',
       subItems: [
         { id: 'initial', label: 'Stok Awal Toko', rbacMenuId: 'stock_opname_initial' },
         { id: 'receiving', label: 'Penerimaan Barang', rbacMenuId: 'stock_opname_receiving' },
@@ -254,7 +247,6 @@ export const Layout: React.FC<LayoutProps> = ({
       id: 'incentives', 
       label: 'Insentif & Komisi Sales', 
       icon: Award, 
-      badge: 'FR-20',
       subItems: [
         { id: 'summary', label: 'Ringkasan Komisi & Payout', rbacMenuId: 'incentive_summary' },
         { id: 'schemes', label: 'Skema & Aturan Komisi', rbacMenuId: 'incentive_schemes' },
@@ -264,7 +256,6 @@ export const Layout: React.FC<LayoutProps> = ({
       id: 'operational_reports', 
       label: 'Report', 
       icon: ClipboardCheck, 
-      badge: 'BARU',
       subItems: [
         { id: 'rekap_absensi', label: 'Rekap Absensi', rbacMenuId: 'attendance_recap' },
       ]
@@ -273,15 +264,14 @@ export const Layout: React.FC<LayoutProps> = ({
       id: 'settings', 
       label: 'Pengaturan Sistem', 
       icon: Settings, 
-      badge: 'RBAC',
       subItems: [
-        { id: 'rbac', label: 'Hak Akses & Role (RBAC)', badge: 'Akses', rbacMenuId: 'settings_rbac' },
-        { id: 'teams', label: 'Manajemen Tim & Anggota', badge: 'TL', rbacMenuId: 'settings_teams' },
-        { id: 'channels', label: 'Channel Retail (Watsons, Guardian)', badge: 'Ritel', rbacMenuId: 'settings_channels' },
-        { id: 'brands', label: 'Pengaturan Brand', badge: 'Master', rbacMenuId: 'settings_brands' },
-        { id: 'benefits', label: 'Pengaturan Benefit & Plafon', badge: 'Plafon', rbacMenuId: 'settings_benefits' },
-        { id: 'config', label: 'Master Config & Cut-Off', badge: 'Cut-Off', rbacMenuId: 'settings_config' },
-        { id: 'theme', label: 'Mode & Gaya Tampilan', badge: 'Tema', rbacMenuId: 'settings_theme' },
+        { id: 'rbac', label: 'Hak Akses & Role (RBAC)', rbacMenuId: 'settings_rbac' },
+        { id: 'teams', label: 'Manajemen Tim & Anggota', rbacMenuId: 'settings_teams' },
+        { id: 'channels', label: 'Channel Retail (Watsons, Guardian)', rbacMenuId: 'settings_channels' },
+        { id: 'brands', label: 'Pengaturan Brand', rbacMenuId: 'settings_brands' },
+        { id: 'benefits', label: 'Pengaturan Benefit & Plafon', rbacMenuId: 'settings_benefits' },
+        { id: 'config', label: 'Master Config & Cut-Off', rbacMenuId: 'settings_config' },
+        { id: 'theme', label: 'Mode & Gaya Tampilan', rbacMenuId: 'settings_theme' },
       ]
     },
   ];
@@ -318,7 +308,7 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Sidebar */}
       <aside 
         className={`${
-          sidebarOpen ? 'w-64' : 'w-20'
+          sidebarOpen ? 'w-[272px]' : 'w-20'
         } transition-all duration-300 ease-in-out glass-panel border-r flex flex-col z-30`}
         style={{
           borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.08))',
@@ -330,23 +320,16 @@ export const Layout: React.FC<LayoutProps> = ({
           style={{ borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.08))' }}
         >
           <div className="flex items-center space-x-3 overflow-hidden">
-            <div 
-              className="w-9 h-9 rounded-xl flex items-center justify-center shadow-lg shrink-0"
-              style={{
-                backgroundColor: 'var(--theme-primary, #10b981)',
-                color: '#ffffff',
-              }}
-            >
-              <ShieldCheck className="w-5 h-5" />
-            </div>
+            <img
+              src="/favicon.png"
+              alt="Sales Tracking"
+              className="w-8 h-8 rounded-lg object-cover border border-white/10 shrink-0"
+            />
             {sidebarOpen && (
               <div className="truncate">
-                <span className="font-bold text-sm tracking-wide block">SALES TRACKING</span>
-                <span 
-                  className="text-[10px] font-medium tracking-wider uppercase"
-                  style={{ color: 'var(--theme-primary, #10b981)' }}
-                >
-                  Web Admin Panel
+                <span className="font-bold text-sm tracking-tight block">Sales Tracking</span>
+                <span className="text-[11px] text-zinc-400 block leading-tight">
+                  Web Admin
                 </span>
               </div>
             )}
@@ -402,32 +385,23 @@ export const Layout: React.FC<LayoutProps> = ({
                   title={!sidebarOpen ? item.label : undefined}
                 >
                   <Icon className={`w-4 h-4 shrink-0 transition-colors ${
-                    isParentActive ? 'text-white keep-white' : 'text-slate-400 group-hover:text-emerald-400'
+                    isParentActive ? 'text-white keep-white' : 'text-slate-400 group-hover:text-white'
                   }`} />
 
                   {sidebarOpen && (
-                    <div className="flex-1 ml-3 flex items-center justify-between truncate text-left">
-                      <span className={`truncate ${isParentActive ? 'font-bold' : 'group-hover:text-emerald-300 transition-colors'}`}>
+                    <div className="flex-1 ml-3 flex items-center justify-between min-w-0 text-left">
+                      <span className={`truncate ${isParentActive ? 'font-semibold' : 'group-hover:text-white transition-colors'}`}>
                         {item.label}
                       </span>
-                      <div className="flex items-center space-x-1.5 shrink-0 ml-2">
-                        {item.badge && (
-                          <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono ${
-                            isParentActive ? 'bg-black/25 text-white' : 'bg-slate-800 text-slate-400 group-hover:bg-slate-700 group-hover:text-slate-200'
-                          }`}>
-                            {item.badge}
-                          </span>
-                        )}
-                        {hasSub && (
-                          <span className="p-0.5 rounded transition-transform duration-200">
-                            {isExpanded ? (
-                              <ChevronDown className={`w-3.5 h-3.5 ${isParentActive ? 'text-white' : 'text-slate-400 group-hover:text-emerald-300'}`} />
-                            ) : (
-                              <ChevronRight className={`w-3.5 h-3.5 ${isParentActive ? 'text-white' : 'text-slate-400 group-hover:text-emerald-300'}`} />
-                            )}
-                          </span>
-                        )}
-                      </div>
+                      {hasSub && (
+                        <span className="p-0.5 rounded shrink-0 ml-1.5">
+                          {isExpanded ? (
+                            <ChevronDown className={`w-3.5 h-3.5 ${isParentActive ? 'text-white' : 'text-slate-400 group-hover:text-white'}`} />
+                          ) : (
+                            <ChevronRight className={`w-3.5 h-3.5 ${isParentActive ? 'text-white' : 'text-slate-400 group-hover:text-white'}`} />
+                          )}
+                        </span>
+                      )}
                     </div>
                   )}
                 </button>
@@ -442,30 +416,21 @@ export const Layout: React.FC<LayoutProps> = ({
                           key={sub.id}
                           type="button"
                           onClick={() => onTabChange(item.id, sub.id)}
-                          className={`w-full flex items-center px-2.5 py-1.5 rounded-md text-[11px] transition-colors group/sub cursor-pointer text-left ${
+                          className={`w-full flex items-center px-2.5 py-1.5 rounded-md text-xs transition-colors group/sub cursor-pointer text-left ${
                             isSubActive
-                              ? 'bg-emerald-500/15 text-emerald-300 font-semibold border border-emerald-500/30'
-                              : 'text-slate-400 hover:text-emerald-300 hover:bg-slate-800/80 border border-transparent'
+                              ? 'bg-slate-800/90 text-white font-semibold border border-slate-700'
+                              : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
                           }`}
                         >
                           {/* Bullet Dot Indicator */}
-                          <span className={`w-1.5 h-1.5 rounded-full mr-2.5 shrink-0 ${
-                            isSubActive 
-                              ? 'bg-emerald-400' 
-                              : 'bg-slate-600 group-hover/sub:bg-emerald-400'
-                          }`} />
+                          <span
+                            className="w-1.5 h-1.5 rounded-full mr-2.5 shrink-0"
+                            style={{
+                              backgroundColor: isSubActive ? 'var(--theme-primary, #10b981)' : '#475569',
+                            }}
+                          />
                           
                           <span className="truncate flex-1">{sub.label}</span>
-
-                          {sub.badge && (
-                            <span className={`text-[8.5px] font-mono px-1 py-0.2 rounded ml-1 shrink-0 ${
-                              isSubActive 
-                                ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-500/30' 
-                                : 'bg-slate-800 text-slate-500 group-hover/sub:text-slate-300'
-                            }`}>
-                              {sub.badge}
-                            </span>
-                          )}
                         </button>
                       );
                     })}
@@ -507,13 +472,29 @@ export const Layout: React.FC<LayoutProps> = ({
                   <p className="font-semibold text-white truncate text-xs">{user?.full_name}</p>
                   <p className="text-[10px] text-slate-400 font-mono truncate">{user?.email}</p>
                   <span className={`inline-block mt-0.5 text-[9px] px-1.5 py-0.2 rounded font-semibold border ${
-                    user?.role === 'admin' 
+                    user?.role === 'super_admin'
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                      : user?.role === 'admin' 
                       ? 'bg-purple-500/15 text-purple-300 border-purple-500/30' 
                       : user?.role === 'team_leader' 
                       ? 'bg-blue-500/15 text-blue-300 border-blue-500/30' 
+                      : user?.role === 'dc'
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                      : user?.role === 'driver'
+                      ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
                       : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                   }`}>
-                    {user?.role === 'team_leader' ? 'Team Leader' : user?.role === 'admin' ? 'Administrator' : 'Sales Field'}
+                    {user?.role === 'super_admin'
+                      ? 'Super Admin'
+                      : user?.role === 'team_leader'
+                      ? 'Team Leader'
+                      : user?.role === 'admin'
+                      ? 'Administrator'
+                      : user?.role === 'dc'
+                      ? 'DC (Gudang)'
+                      : user?.role === 'driver'
+                      ? 'Driver'
+                      : 'Sales Field'}
                   </span>
                 </div>
               </div>
@@ -653,7 +634,17 @@ export const Layout: React.FC<LayoutProps> = ({
                       className="text-[10px] font-mono capitalize"
                       style={{ color: 'var(--theme-primary, #10b981)' }}
                     >
-                      {user?.role === 'team_leader' ? 'Team Leader' : user?.role === 'admin' ? 'Administrator' : 'Sales'}
+                      {user?.role === 'super_admin'
+                        ? 'Super Admin'
+                        : user?.role === 'team_leader'
+                        ? 'Team Leader'
+                        : user?.role === 'admin'
+                        ? 'Administrator'
+                        : user?.role === 'dc'
+                        ? 'DC (Gudang)'
+                        : user?.role === 'driver'
+                        ? 'Driver'
+                        : 'Sales'}
                     </span>
                     <span className="text-[9px] opacity-40">•</span>
                     <span className="text-[10px] opacity-70 truncate">{STATUS_CONFIG[userStatus].label}</span>
@@ -677,18 +668,18 @@ export const Layout: React.FC<LayoutProps> = ({
           className="h-16 glass-panel border-b px-6 flex items-center justify-between z-20 shrink-0"
           style={{ borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.08))' }}
         >
-          <div className="flex items-center space-x-3">
-            <span className="text-xs font-semibold uppercase tracking-wider opacity-80">Panel Administrasi</span>
-            <span className="opacity-50">/</span>
+          <div className="flex items-center space-x-2 text-xs">
+            <span className="text-zinc-400 font-medium hidden sm:inline">Sales Tracking</span>
+            <span className="text-zinc-600 hidden sm:inline">/</span>
             <span 
-              className="text-xs font-bold capitalize"
-              style={{ color: 'var(--theme-primary, #10b981)' }}
+              className="text-xs font-semibold capitalize"
+              style={{ color: 'var(--theme-primary, #0d9488)' }}
             >
               {currentTab === 'settings' 
                 ? 'Pengaturan Sistem' 
                 : currentTab === 'theme' 
                 ? 'Mode & Gaya Tampilan' 
-                : currentTab.replace('-', ' ')}
+                : currentTab.replace('_', ' ')}
             </span>
           </div>
 
@@ -711,13 +702,6 @@ export const Layout: React.FC<LayoutProps> = ({
                 style={{ backgroundColor: currentTheme.colors.primary }}
               />
             </button>
-
-            <div className="hidden md:flex items-center space-x-2 border px-2.5 py-1 rounded-lg bg-black/20"
-              style={{ borderColor: 'var(--theme-border, rgba(255, 255, 255, 0.1))' }}
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-              <span className="text-[11px] font-mono opacity-80">Supabase Connected</span>
-            </div>
 
             {/* Assistant Header Launcher */}
             <button

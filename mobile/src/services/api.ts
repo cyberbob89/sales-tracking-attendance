@@ -1,9 +1,10 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// Default Mac LAN IP for Expo Go device connection
-export const DEFAULT_API_HOST = '192.168.0.108';
-export const API_BASE_URL = `http://${DEFAULT_API_HOST}:8080/api/v1`;
+// Production API endpoint (override via EXPO_PUBLIC_API_URL if needed)
+export const DEFAULT_API_HOST = 'salestracking.kolibrinektara.com';
+export const API_BASE_URL =
+  process.env.EXPO_PUBLIC_API_URL || `https://${DEFAULT_API_HOST}/api/v1`;
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,

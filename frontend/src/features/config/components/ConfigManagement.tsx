@@ -323,7 +323,7 @@ export const ConfigManagement: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-white">Master Konfigurasi Global & Cut-Off (FR-17)</h2>
+          <h2 className="text-xl font-bold text-white">Master Konfigurasi Global & Cut-Off</h2>
           <p className="text-xs text-slate-400 mt-1">
             Atur parameter operasional: penutupan tanggal cut-off buku bulanan, pusat bantuan IT, dan kalender libur.
           </p>
